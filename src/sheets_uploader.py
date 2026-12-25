@@ -11,6 +11,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import gspread
+from gspread.exceptions import WorksheetNotFound
 from google.oauth2.service_account import Credentials
 
 from src.validator import EXPECTED_COLUMNS
@@ -145,7 +146,7 @@ def _get_or_create_worksheet(
 ) -> gspread.Worksheet:
     try:
         return spreadsheet.worksheet(title)
-    except gspread.WorksheetNotFound:
+    except WorksheetNotFound:
         return spreadsheet.add_worksheet(title=title, rows=rows, cols=cols)
 
 
@@ -167,6 +168,13 @@ def _publish_current_data(
         rows=max(1000, len(values)),
         cols=max(26, column_count),
     )
+
+    existing_header = worksheet.row_values(1)
+    if existing_header and existing_header != list(EXPECTED_COLUMNS):
+        raise GoogleSheetsUploadError(
+            f"Header tab {title!r} tidak sesuai dengan 19 kolom INAPROC. "
+            "Tab tersebut tidak ditimpa."
+        )
 
     target_rows = max(worksheet.row_count, len(values))
     if worksheet.row_count < target_rows or worksheet.col_count < column_count:
