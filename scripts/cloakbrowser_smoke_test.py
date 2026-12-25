@@ -1,4 +1,4 @@
-"""Compatibility smoke test for CloakBrowser on GitHub Actions.
+""""Compatibility smoke test for CloakBrowser on GitHub Actions.
 
 This test only opens example.com. It does not access INAPROC or attempt to
 bypass any site's access controls.
@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+from importlib.metadata import PackageNotFoundError, version
 
 
 def main() -> int:
@@ -20,10 +21,16 @@ def main() -> int:
         return 2
 
     try:
+        package_version = version("cloakbrowser")
+    except PackageNotFoundError:
+        package_version = "unknown"
+
+    try:
         from cloakbrowser import launch
     except Exception as exc:
         print(json.dumps({
             "status": "import_error",
+            "cloakbrowser_version": package_version,
             "error": f"{type(exc).__name__}: {str(exc)[:300]}",
         }, ensure_ascii=False, indent=2))
         return 2
@@ -39,6 +46,7 @@ def main() -> int:
         )
         result = {
             "status": "passed" if response and response.status == 200 else "failed",
+            "cloakbrowser_version": package_version,
             "http_status": response.status if response else None,
             "page_title": page.title(),
             "final_url": page.url,
@@ -50,6 +58,7 @@ def main() -> int:
     except Exception as exc:
         print(json.dumps({
             "status": "browser_error",
+            "cloakbrowser_version": package_version,
             "error": f"{type(exc).__name__}: {str(exc)[:500]}",
             "note": "No INAPROC access was attempted.",
         }, ensure_ascii=False, indent=2))
