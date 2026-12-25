@@ -221,3 +221,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+
+# INAPROC runtime outputs; exported procurement rows must not be committed
+/data/*.csv
+/data/*.part
+/logs/*.log
+/playwright-report/
+test-results/
