@@ -105,10 +105,14 @@ Setelah data RAW berhasil diperbarui, pipeline juga membangun:
 - `REKAP_OPD`: agregasi jumlah paket, pagu, realisasi, PDN, UMK, persentase realisasi, dan paket tanpa kode RUP per satuan kerja.
 - `MASTER_OPD`: daftar satuan kerja yang ditemukan pada snapshot realisasi.
 - `CLEAN_RUP`: data RUP dengan nama satuan kerja dinormalisasi, diurutkan berdasarkan OPD dan nama paket.
+- `DASHBOARD_RINGKASAN`: total nilai RUP, realisasi, persentase, sisa nilai, serta jumlah dan nilai paket yang dikecualikan.
+- `DASHBOARD_OPD`: perbandingan nilai RUP dan realisasi per OPD.
+- `DASHBOARD_CARA_PENGADAAN`: perbandingan Penyedia dan Swakelola.
+- `DASHBOARD_METODE`: perbandingan RUP dan realisasi berdasarkan metode pengadaan.
 
-Untuk Looker Studio, gunakan `CLEAN_REALISASI` dan `CLEAN_RUP` sebagai sumber data detail, `REKAP_OPD` untuk visualisasi agregat per OPD, serta `LOG_UPDATE` untuk riwayat pembaruan.
+Untuk Looker Studio, gunakan empat tab `DASHBOARD_*` sebagai sumber utama grafik dan kartu KPI. `CLEAN_REALISASI`, `CLEAN_RUP`, `REKAP_OPD`, dan `LOG_UPDATE` tetap tersedia untuk detail dan pemeriksaan data.
 
-Tab `REKAP_JENIS` dan `REKAP_RUP_REALISASI` tidak digunakan dan tidak dibuat oleh pipeline. Tab `REKAP_BULAN` juga belum dibangun karena CSV realisasi saat ini tidak memuat tanggal transaksi.
+Tab `REKAP_JENIS` dan `REKAP_RUP_REALISASI` tidak digunakan. `DASHBOARD_*` diperbarui setelah data RUP dan realisasi berhasil diunggah. Realisasi Tender, Non Tender/Pencatatan Non Tender, dan Seleksi dengan `tahapan_pengadaan` yang memuat `Pemilihan Selesai` dikecualikan dari seluruh rekap realisasi; paket tersebut tetap dihitung pada nilai RUP. Nilai realisasi yang tidak dapat dipetakan ke cara pengadaan melalui Kode RUP tetap masuk ke total keseluruhan dan ditampilkan sebagai `Tidak Terpetakan` pada rekap Penyedia/Swakelola. Tab `REKAP_BULAN` belum dibangun karena CSV realisasi saat ini tidak memuat tanggal transaksi.
 
 ## Validasi yang dilakukan
 
