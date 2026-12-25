@@ -1,0 +1,41 @@
+name: Format Google Sheets headers
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "scripts/run-header-format-once.txt"
+
+permissions:
+  contents: read
+
+jobs:
+  format-headers:
+    if: github.repository == 'pbjlakerja1/inaproc-pbj-lamongan' && github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, windows, x64]
+    timeout-minutes: 15
+    env:
+      GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+      GOOGLE_SPREADSHEET_ID: ${{ vars.GOOGLE_SPREADSHEET_ID }}
+      PYTHON_EXE: 'C:\Users\Aziz R\AppData\Local\Python\pythoncore-3.15-64\python.exe'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          clean: false
+          path: header-format
+
+      - name: Install Google Sheets dependencies
+        working-directory: header-format
+        shell: powershell -ExecutionPolicy Bypass -File {0}
+        run: |
+          & "$env:PYTHON_EXE" -m pip install gspread google-auth
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Format all non-RAW worksheet headers
+        working-directory: header-format
+        shell: powershell -ExecutionPolicy Bypass -File {0}
+        run: |
+          & "$env:PYTHON_EXE" scripts/format_google_sheets_headers.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
