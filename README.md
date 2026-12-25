@@ -30,10 +30,9 @@ Workflow membuka halaman realisasi dengan parameter tahun 2026, jenis instansi 4
 - Jumlah baris dibandingkan dengan baseline awal 8.382 baris sebagai informasi, bukan batas kelulusan.
 - Belum ada konversi angka, deduplikasi transaksi, penulisan Google Sheets, ataupun publikasi dashboard.
 
-
 ## Uji kompatibilitas CloakBrowser di GitHub Actions
 
-Repository juga menyediakan workflow **CloakBrowser compatibility smoke test** yang dapat dijalankan manual untuk memastikan package dan Chromium CloakBrowser dapat diinstal serta dijalankan pada runner Ubuntu GitHub Actions.
+Workflow **CloakBrowser compatibility smoke test** dapat dijalankan manual untuk memastikan package dan Chromium CloakBrowser dapat diinstal serta dijalankan pada runner Ubuntu GitHub Actions.
 
 ### Persiapan
 
@@ -42,11 +41,21 @@ Repository juga menyediakan workflow **CloakBrowser compatibility smoke test** y
 3. Buat secret bernama `CLOAKBROWSER_LICENSE_KEY` dan isi dengan key tersebut. Jangan menaruh key di source code, commit, log, atau pesan publik.
 4. Buka **Actions → CloakBrowser compatibility smoke test → Run workflow**.
 
-Workflow ini hanya membuka `https://example.com` sebagai halaman uji publik. Workflow **tidak mengakses INAPROC**, tidak menjalankan proses ekspor CSV, dan tidak mencoba melewati challenge atau kontrol akses situs lain. Hasil yang berhasil hanya membuktikan kompatibilitas instalasi/runtime CloakBrowser pada runner, bukan bahwa INAPROC dapat diakses.
+Workflow ini memasang CloakBrowser versi **0.7.0** secara terkunci agar hasil pengujian dapat direproduksi. Script juga mencatat versi package yang benar-benar terpasang. Workflow hanya membuka `https://example.com` sebagai halaman uji publik. Workflow **tidak mengakses INAPROC**, tidak menjalankan ekspor CSV, dan tidak mencoba melewati challenge atau kontrol akses situs lain. Hasil berhasil hanya membuktikan kompatibilitas instalasi/runtime CloakBrowser pada runner, bukan bahwa INAPROC dapat diakses.
 
-### Batasan biaya dan lisensi
+Wrapper Python CloakBrowser berlisensi MIT, tetapi binary Chromium memerlukan license key. Free key memerlukan pendaftaran email dan memiliki batas satu sesi bersamaan; periksa ketentuan terbaru pada dokumentasi resmi CloakBrowser.
 
-Wrapper Python CloakBrowser berlisensi MIT, tetapi binary Chromium memerlukan license key. Free key memerlukan pendaftaran email dan membatasi satu sesi bersamaan; periksa ketentuan terbaru pada dokumentasi resmi CloakBrowser. GitHub Actions untuk repository publik menggunakan runner standar gratis sesuai kebijakan GitHub yang berlaku. Penggunaan runner, kuota, dan kebijakan dapat berubah.
+## Browserless: status dan batasan
+
+Workflow Browserless yang tersedia saat ini memakai endpoint `/function` untuk menguji navigasi dashboard secara read-only. Endpoint tersebut **bukan** Site Unblocking API.
+
+Dokumentasi Browserless saat ini menyediakan endpoint `/unblock` (juga tersedia sebagai alias `/chromium/unblock`) yang memang dirancang untuk menangani bot detection dan dapat mengembalikan HTML, cookie, screenshot, atau sesi browser. Fitur ini tidak diintegrasikan ke target INAPROC dalam repository ini. Penggunaannya terhadap layanan INAPROC harus mendapat persetujuan/otorisasi tertulis dari pengelola layanan terlebih dahulu.
+
+Perlu diperhitungkan bahwa Browserless menggunakan unit untuk waktu sesi browser dan lalu lintas proxy. Dokumentasi yang berlaku menyebut 1 unit per 30 detik sesi browser, 6 unit/MB untuk residential proxy, dan 2 unit/MB untuk datacenter proxy; paket gratis memiliki kuota bulanan terbatas. Karena itu, endpoint `/unblock` bukan solusi tanpa biaya dan tidak menjamin bahwa ekspor INAPROC akan berhasil.
+
+Rujukan teknis:
+- https://docs.browserless.io/rest-apis/unblock
+- https://docs.browserless.io/overview/unit-consumption
 
 ## Menjalankan secara lokal
 

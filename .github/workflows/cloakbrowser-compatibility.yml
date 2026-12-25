@@ -24,8 +24,11 @@ jobs:
           python-version: "3.12"
           cache: pip
 
-      - name: Install CloakBrowser
-        run: python -m pip install --upgrade pip cloakbrowser
+      - name: Install pinned CloakBrowser release
+        run: python -m pip install --upgrade pip "cloakbrowser==0.7.0"
+
+      - name: Show installed package version
+        run: python -m pip show cloakbrowser
 
       - name: Run compatibility test on a public test page
         env:
