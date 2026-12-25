@@ -34,16 +34,6 @@ OPD_HEADERS = (
     "paket_tanpa_kode_rup",
 )
 
-JENIS_HEADERS = (
-    "jenis_pengadaan",
-    "jumlah_paket",
-    "total_nilai_pagu",
-    "total_nilai_realisasi",
-    "total_nilai_pdn",
-    "total_nilai_umk",
-    "persentase_realisasi",
-)
-
 
 def normalize_satker_name(value: object) -> str:
     """Remove INAPROC's trailing satker code (or empty code marker) from a name."""
@@ -176,23 +166,6 @@ def _build_opd_table(records: list[dict[str, str]]) -> list[list[Any]]:
     return table
 
 
-def _build_jenis_table(records: list[dict[str, str]]) -> list[list[Any]]:
-    table = [[format_display_header(value) for value in JENIS_HEADERS]]
-    for item in _aggregate(records, "jenis_pengadaan"):
-        pagu = item["pagu"]
-        realisasi = item["realisasi"]
-        table.append([
-            item["name"],
-            item["jumlah_paket"],
-            _number(pagu),
-            _number(realisasi),
-            _number(item["pdn"]),
-            _number(item["umk"]),
-            float(realisasi / pagu) if pagu > 0 else "",
-        ])
-    return table
-
-
 def build_analytics_worksheets(
     spreadsheet: Spreadsheet,
     records: list[dict[str, str]],
@@ -204,7 +177,6 @@ def build_analytics_worksheets(
     tables = {
         "CLEAN_REALISASI": _build_clean_table(records),
         "REKAP_OPD": _build_opd_table(records),
-        "REKAP_JENIS": _build_jenis_table(records),
         "MASTER_OPD": [
             ["Nama Satuan Kerja"],
             *[[name] for name in sorted(
