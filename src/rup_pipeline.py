@@ -4,7 +4,6 @@ from __future__ import annotations
 import csv
 import json
 import os
-from collections import defaultdict
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -37,23 +36,6 @@ RUP_COLUMNS = (
     "total_nilai",
 )
 RUP_EXTRA_COLUMNS = ("status_kode_rup",)
-MATCH_HEADERS = (
-    "kode_rup",
-    "nama_satuan_kerja",
-    "nama_paket_rup",
-    "nama_paket_realisasi",
-    "cara_pengadaan",
-    "metode_pengadaan",
-    "jenis_pengadaan",
-    "jumlah_paket_rup",
-    "nilai_rup",
-    "jumlah_paket_realisasi",
-    "nilai_realisasi",
-    "selisih_nilai_rup_dan_realisasi",
-    "persentase_realisasi_terhadap_rup",
-    "kode_paket_realisasi",
-    "status_pencocokan",
-)
 SCOPES = ["https://www.googleapis.com/auth/spreadsheets"]
 
 
@@ -164,89 +146,6 @@ def _build_clean_rup_table(records: list[dict[str, str]]) -> list[list[Any]]:
     return table
 
 
-def _sheet_records(worksheet) -> list[dict[str, str]]:
-    values = worksheet.get_all_values()
-    if not values or _is_blank_row(values[0]):
-        return []
-    headers = values[0]
-    records: list[dict[str, str]] = []
-    for row in values[1:]:
-        if _is_blank_row(row):
-            continue
-        padded = row + [""] * (len(headers) - len(row))
-        records.append({header: str(padded[i] or "").strip() for i, header in enumerate(headers)})
-    return records
-
-
-def _number(value: Decimal) -> int | float:
-    return int(value) if value == value.to_integral_value() else float(value)
-
-
-def _build_rup_realisasi_match(
-    rup_records: list[dict[str, str]],
-    realisasi_records: list[dict[str, str]],
-) -> list[list[Any]]:
-    rup_groups: dict[str, list[dict[str, str]]] = defaultdict(list)
-    real_groups: dict[str, list[dict[str, str]]] = defaultdict(list)
-
-    for record in rup_records:
-        code = record.get("kode_rup", "").strip()
-        if code:
-            rup_groups[code].append(record)
-
-    for index, record in enumerate(realisasi_records):
-        code = record.get("kode_rup", "").strip()
-        key = code if code else f"__NO_RUP__{record.get('kode_paket', '') or index}"
-        real_groups[key].append(record)
-
-    keys = set(rup_groups) | set(real_groups)
-    rows: list[list[Any]] = [[format_display_header(h) for h in MATCH_HEADERS]]
-    for key in sorted(keys, key=str.casefold):
-        rups = rup_groups.get(key, [])
-        reals = real_groups.get(key, [])
-        code = key if not key.startswith("__NO_RUP__") else ""
-        rup_value = sum((_money(r.get("total_nilai", "")) for r in rups), Decimal("0"))
-        real_value = sum((_money(r.get("total_nilai", "")) for r in reals), Decimal("0"))
-        satker_names = sorted({
-            normalize_satker_name(r.get("nama_satuan_kerja", ""))
-            for r in (rups or reals)
-            if normalize_satker_name(r.get("nama_satuan_kerja", ""))
-        }, key=str.casefold)
-        rup_names = sorted({r.get("nama_paket", "").strip() for r in rups if r.get("nama_paket", "").strip()}, key=str.casefold)
-        real_names = sorted({r.get("nama_paket", "").strip() for r in reals if r.get("nama_paket", "").strip()}, key=str.casefold)
-        cara = sorted({r.get("cara_pengadaan", "").strip() for r in rups if r.get("cara_pengadaan", "").strip()}, key=str.casefold)
-        metode = sorted({r.get("metode_pengadaan", "").strip() for r in rups if r.get("metode_pengadaan", "").strip()}, key=str.casefold)
-        jenis = sorted({r.get("jenis_pengadaan", "").strip() for r in (rups or reals) if r.get("jenis_pengadaan", "").strip()}, key=str.casefold)
-        package_codes = sorted({r.get("kode_paket", "").strip() for r in reals if r.get("kode_paket", "").strip()})
-        if rups and reals:
-            status = "Ada RUP dan Realisasi"
-        elif rups:
-            status = "Hanya RUP"
-        elif code:
-            status = "Hanya Realisasi"
-        else:
-            status = "Realisasi Tanpa Kode RUP"
-        rows.append([
-            code,
-            satker_names[0] if satker_names else "",
-            " | ".join(rup_names),
-            " | ".join(real_names),
-            " | ".join(cara),
-            " | ".join(metode),
-            " | ".join(jenis),
-            len(rups),
-            _number(rup_value),
-            len(reals),
-            _number(real_value),
-            _number(rup_value - real_value),
-            float(real_value / rup_value) if rup_value > 0 else "",
-            " | ".join(package_codes),
-            status,
-        ])
-    rows[1:] = sorted(rows[1:], key=lambda r: (str(r[1]).casefold(), str(r[0]).casefold(), str(r[2]).casefold()))
-    return rows
-
-
 def _publish_raw_rup(spreadsheet, values: list[list[object]]) -> int:
     try:
         worksheet = spreadsheet.worksheet("RAW_RUP")
@@ -298,13 +197,10 @@ def publish_rup_csv_to_google_sheets(
         ) from exc
 
     rows_uploaded = _publish_raw_rup(spreadsheet, values)
-    raw_realisasi = _sheet_records(spreadsheet.worksheet("RAW_REALISASI"))
     clean_rows = _build_clean_rup_table(rup_records)
-    match_rows = _build_rup_realisasi_match(rup_records, raw_realisasi)
     clean_written = _replace_table(spreadsheet, "CLEAN_RUP", clean_rows)
-    match_written = _replace_table(spreadsheet, "REKAP_RUP_REALISASI", match_rows)
 
-    # Read back the published ranges so a successful API write is also verified.
+    # Verify both RUP tabs by reading their published rows back from Sheets.
     readback = {
         "RAW_RUP": sum(
             1 for row in spreadsheet.worksheet("RAW_RUP").get_all_values()[1:]
@@ -314,16 +210,8 @@ def publish_rup_csv_to_google_sheets(
             1 for row in spreadsheet.worksheet("CLEAN_RUP").get_all_values()[1:]
             if not _is_blank_row(row)
         ),
-        "REKAP_RUP_REALISASI": sum(
-            1 for row in spreadsheet.worksheet("REKAP_RUP_REALISASI").get_all_values()[1:]
-            if not _is_blank_row(row)
-        ),
     }
-    expected_readback = {
-        "RAW_RUP": rows_uploaded,
-        "CLEAN_RUP": clean_written,
-        "REKAP_RUP_REALISASI": match_written,
-    }
+    expected_readback = {"RAW_RUP": rows_uploaded, "CLEAN_RUP": clean_written}
     if readback != expected_readback:
         raise RupValidationError(
             f"Jumlah baris hasil baca ulang Google Sheets tidak sesuai: "
@@ -336,7 +224,6 @@ def publish_rup_csv_to_google_sheets(
         "raw_sheet": "RAW_RUP",
         "rows_uploaded": rows_uploaded,
         "clean_rup_rows": clean_written,
-        "rup_realisasi_rows": match_written,
         "readback_verified": readback,
         "summary": summary,
         "header_formatting": headers,
