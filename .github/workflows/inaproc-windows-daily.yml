@@ -37,6 +37,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          clean: false
 
       - name: Check local Python
         shell: powershell -ExecutionPolicy Bypass -File {0}
