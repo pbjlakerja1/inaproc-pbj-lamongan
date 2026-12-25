@@ -9,7 +9,7 @@ Repository sekarang menyediakan:
 - Validasi struktur dan konsistensi data sebelum publikasi.
 - Workflow Windows **self-hosted runner** untuk menjalankan Chrome lokal dan Playwright.
 - Ekstraksi CSV RUP melalui halaman RUP INAPROC dengan Playwright.
-- Publisher Google Sheets ke tab `RAW_REALISASI`, `RAW_RUP`, dan `LOG_UPDATE`, lalu membangun tabel olahan serta pencocokan RUP–realisasi untuk Looker Studio.
+- Publisher Google Sheets ke tab `RAW_REALISASI`, `RAW_RUP`, dan `LOG_UPDATE`, lalu membangun tabel olahan untuk Looker Studio.
 
 **Otomasi end-to-end belum dianggap aktif sampai runner Windows, kredensial Google Sheets, dan uji manual berhasil.** Jadwal harian dikunci oleh variable `ENABLE_DAILY_PIPELINE=true`, sehingga belum berjalan otomatis hanya karena workflow digabung ke `main`.
 
@@ -103,14 +103,12 @@ Setelah itu workflow dijalankan setiap hari pukul 05.07 WIB. Untuk menonaktifkan
 Setelah data RAW berhasil diperbarui, pipeline juga membangun:
 - `CLEAN_REALISASI`: seluruh data realisasi dengan 19 kolom sumber, ditambah persentase realisasi, sisa pagu, dan indikator ketersediaan kode RUP.
 - `REKAP_OPD`: agregasi jumlah paket, pagu, realisasi, PDN, UMK, persentase realisasi, dan paket tanpa kode RUP per satuan kerja.
-- `REKAP_JENIS`: agregasi nilai dan jumlah paket per jenis pengadaan.
 - `MASTER_OPD`: daftar satuan kerja yang ditemukan pada snapshot realisasi.
 - `CLEAN_RUP`: data RUP dengan nama satuan kerja dinormalisasi, diurutkan berdasarkan OPD dan nama paket.
-- `REKAP_RUP_REALISASI`: pencocokan penuh berdasarkan `kode_rup`, termasuk RUP yang belum terealisasi, realisasi yang belum memiliki pasangan RUP, dan paket tanpa kode RUP.
 
-Untuk Looker Studio, gunakan `CLEAN_REALISASI` sebagai sumber data detail, `REKAP_OPD` dan `REKAP_JENIS` untuk visualisasi agregat, serta `LOG_UPDATE` untuk tren perubahan snapshot harian.
+Untuk Looker Studio, gunakan `CLEAN_REALISASI` dan `CLEAN_RUP` sebagai sumber data detail, `REKAP_OPD` untuk visualisasi agregat per OPD, serta `LOG_UPDATE` untuk riwayat pembaruan.
 
-Tab `CLEAN_RUP` dan `REKAP_RUP_REALISASI` belum dibangun karena tab `RAW_RUP` belum memiliki sumber data RUP. Tab `REKAP_BULAN` juga belum dibangun karena CSV realisasi saat ini tidak memuat tanggal transaksi. Ketiga analisis tersebut tidak akan diisi dengan data perkiraan.
+Tab `REKAP_JENIS` dan `REKAP_RUP_REALISASI` tidak digunakan dan tidak dibuat oleh pipeline. Tab `REKAP_BULAN` juga belum dibangun karena CSV realisasi saat ini tidak memuat tanggal transaksi.
 
 ## Validasi yang dilakukan
 
