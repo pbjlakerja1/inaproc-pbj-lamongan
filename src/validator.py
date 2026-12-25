@@ -76,7 +76,7 @@ def inspect_csv(
 
             for row in reader:
                 row_count += 1
-                if None in row:
+                if None in row or any(value is None for value in row.values()):
                     malformed_rows += 1
 
                 year_value = _clean(row.get("tahun_anggaran"))
@@ -136,6 +136,8 @@ def inspect_csv(
     return {
         "status": "valid",
         "rows": row_count,
+        "baseline_rows_csv_awal": 8382,
+        "selisih_dari_baseline": row_count - 8382,
         "columns": len(EXPECTED_COLUMNS),
         "tahun_anggaran": sorted(years),
         "nama_instansi": sorted(agencies),
