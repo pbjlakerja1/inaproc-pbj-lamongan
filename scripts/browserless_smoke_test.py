@@ -41,7 +41,7 @@ export default async ({ page }) => {
   const bodyText = await page
     .evaluate(() => document.body?.innerText || "")
     .catch(() => "");
-  const preview = bodyText.replace(/\\s+/g, " ").slice(0, 350);
+  const preview = bodyText.replace(/\s+/g, " ").slice(0, 350);
 
   const cfMitigated = String(headers["cf-mitigated"] || "").toLowerCase();
   const challengeText =
