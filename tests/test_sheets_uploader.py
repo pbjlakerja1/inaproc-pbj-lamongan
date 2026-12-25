@@ -9,6 +9,7 @@ from src.sheets_uploader import (
     parse_indonesian_number,
     read_csv_for_sheets,
     _is_blank_row,
+    format_display_header,
 )
 from src.validator import EXPECTED_COLUMNS
 
@@ -77,7 +78,6 @@ def test_read_csv_rejects_wrong_header(tmp_path):
         read_csv_for_sheets(path)
 
 
-
 @pytest.mark.parametrize(
     ("row", "expected"),
     [
@@ -89,3 +89,19 @@ def test_read_csv_rejects_wrong_header(tmp_path):
 )
 def test_is_blank_row(row, expected):
     assert _is_blank_row(row) is expected
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("nama_instansi", "Nama Instansi"),
+        ("kode_rup", "Kode RUP"),
+        ("total_nilai_pdn", "Total Nilai PDN"),
+        ("waktu_update_wib", "Waktu Update WIB"),
+        ("jumlah_baris", "Jumlah Baris"),
+        ("  nama__paket  ", "Nama Paket"),
+        ("", ""),
+    ],
+)
+def test_format_display_header(raw, expected):
+    assert format_display_header(raw) == expected
