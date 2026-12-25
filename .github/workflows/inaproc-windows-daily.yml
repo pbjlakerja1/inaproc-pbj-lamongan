@@ -64,7 +64,8 @@ jobs:
         working-directory: source
         shell: powershell -ExecutionPolicy Bypass -File {0}
         run: |
-          & "$env:PYTHON_EXE" -m pytest -q
+          $pytestTemp = Join-Path $env:RUNNER_TEMP ("pytest-inaproc-" + $env:GITHUB_RUN_ID)
+          & "$env:PYTHON_EXE" -m pytest -q --tb=long --basetemp "$pytestTemp"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Download, validate, and publish to Google Sheets
