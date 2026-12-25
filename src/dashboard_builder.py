@@ -268,6 +268,13 @@ def build_dashboard_tables(spreadsheet: Spreadsheet) -> dict[str, Any]:
             "rows_written": _replace_table(spreadsheet, title, rows),
             "columns": len(rows[0]),
         }
+    report["totals"] = {
+        "total_nilai_rup": _number(rup_total),
+        "total_nilai_realisasi": _number(realization_total),
+        "persentase_realisasi": percentage,
+        "sisa_nilai_rup": _number(remaining),
+    }
+    report["method_categories"] = list((*METHOD_ORDER, *extra_methods))
     report["realization_filter"] = {
         "included_rows": len(included_realization),
         "excluded_rows": len(excluded_realization),
