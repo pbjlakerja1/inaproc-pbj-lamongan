@@ -12,6 +12,7 @@ from zoneinfo import ZoneInfo
 
 import gspread
 from gspread.exceptions import WorksheetNotFound
+from gspread.utils import rowcol_to_a1
 from google.oauth2.service_account import Credentials
 
 from src.validator import EXPECTED_COLUMNS
@@ -36,9 +37,99 @@ LOG_COLUMNS = [
     "selisih_dari_baseline",
 ]
 
+# Keep common Indonesian public-sector and technical abbreviations uppercase.
+HEADER_ACRONYMS = {
+    "api": "API",
+    "csv": "CSV",
+    "id": "ID",
+    "opd": "OPD",
+    "pbj": "PBJ",
+    "pdn": "PDN",
+    "rup": "RUP",
+    "spse": "SPSE",
+    "ti": "TI",
+    "umk": "UMK",
+    "url": "URL",
+    "wib": "WIB",
+}
+
 
 class GoogleSheetsUploadError(RuntimeError):
     """Raised when the validated CSV cannot be published to Google Sheets."""
+
+
+def format_display_header(value: object) -> str:
+    """Convert snake_case headers to readable Title Case, preserving acronyms."""
+    raw = str(value or "").strip()
+    if not raw:
+        return ""
+    words = [word for word in re.split(r"[_\\s]+", raw) if word]
+    return " ".join(
+        HEADER_ACRONYMS.get(word.casefold(), word[:1].upper() + word[1:].lower())
+        for word in words
+    )
+
+
+def format_non_raw_worksheet_headers(
+    spreadsheet: gspread.Spreadsheet,
+) -> dict[str, object]:
+    """Format row 1 on every non-RAW tab without touching data or formulas."""
+    changed: list[dict[str, object]] = []
+    skipped: list[dict[str, str]] = []
+
+    for worksheet in spreadsheet.worksheets():
+        if worksheet.title.upper().startswith("RAW"):
+            skipped.append({"tab": worksheet.title, "reason": "RAW tab"})
+            continue
+
+        headers = worksheet.row_values(1)
+        if not headers or not any(str(value).strip() for value in headers):
+            skipped.append({"tab": worksheet.title, "reason": "header row is empty"})
+            continue
+
+        # Never overwrite a formula in row 1, even if it looks like a header.
+        formula_row = worksheet.get("1:1", value_render_option="FORMULA")
+        formulas = [
+            str(value).startswith("=")
+            for row in formula_row
+            for value in row
+        ]
+        if any(formulas):
+            skipped.append({"tab": worksheet.title, "reason": "formula found in header row"})
+            continue
+
+        formatted = [format_display_header(value) for value in headers]
+        nonempty = [value.casefold() for value in formatted if value]
+        if len(nonempty) != len(set(nonempty)):
+            skipped.append(
+                {"tab": worksheet.title, "reason": "formatting would create duplicate headers"}
+            )
+            continue
+
+        if formatted == headers:
+            skipped.append({"tab": worksheet.title, "reason": "already formatted"})
+            continue
+
+        last_column = rowcol_to_a1(1, len(formatted)).rstrip("1")
+        worksheet.update(
+            values=[formatted],
+            range_name=f"A1:{last_column}1",
+            value_input_option="RAW",
+        )
+        changed.append(
+            {
+                "tab": worksheet.title,
+                "headers_changed": sum(
+                    1 for old, new in zip(headers, formatted) if old != new
+                ),
+            }
+        )
+
+    return {
+        "tabs_changed": len(changed),
+        "changed": changed,
+        "tabs_skipped": skipped,
+    }
 
 
 def parse_indonesian_number(value: object) -> int | float | None:
@@ -222,21 +313,27 @@ def _upsert_daily_log(
         cols=len(LOG_COLUMNS),
     )
     existing = worksheet.get_all_values()
+    display_log_columns = [format_display_header(column) for column in LOG_COLUMNS]
 
-    # An empty Google Sheets tab may be returned by gspread as [[]],
-    # rather than []. Treat a blank first row as an uninitialized log tab.
     if not existing or _is_blank_row(existing[0]):
         worksheet.update(
-            values=[LOG_COLUMNS],
+            values=[display_log_columns],
             range_name="A1:M1",
             value_input_option="RAW",
         )
-        existing = [LOG_COLUMNS]
-    elif existing[0] != LOG_COLUMNS:
+        existing = [display_log_columns]
+    elif existing[0] not in (LOG_COLUMNS, display_log_columns):
         raise GoogleSheetsUploadError(
             f"Header tab {log_title!r} tidak sesuai. "
             "Tab log tidak diubah agar struktur yang sudah ada tidak rusak."
         )
+    elif existing[0] == LOG_COLUMNS:
+        worksheet.update(
+            values=[display_log_columns],
+            range_name="A1:M1",
+            value_input_option="RAW",
+        )
+        existing[0] = display_log_columns
 
     now = datetime.now(ZoneInfo("Asia/Jakarta"))
     unique_packages = len(
@@ -267,7 +364,6 @@ def _upsert_daily_log(
         validation_summary.get("selisih_dari_baseline", ""),
     ]
 
-    # One row per local calendar date: a manual retry updates today's row.
     existing_date_rows = [
         index + 2
         for index, row in enumerate(existing[1:])
@@ -289,7 +385,7 @@ def publish_csv_to_google_sheets(
     *,
     validation_summary: dict[str, object],
 ) -> dict[str, object]:
-    """Publish a validated CSV to the current-data and daily-log worksheets."""
+    """Publish a validated CSV and standardize all non-RAW worksheet headers."""
     service_account_json = os.getenv("GOOGLE_SERVICE_ACCOUNT_JSON", "").strip()
     spreadsheet_id = os.getenv("GOOGLE_SPREADSHEET_ID", "").strip()
     if not service_account_json or not spreadsheet_id:
@@ -331,6 +427,7 @@ def publish_csv_to_google_sheets(
         log_title=log_title,
         validation_summary=validation_summary,
     )
+    header_formatting = format_non_raw_worksheet_headers(spreadsheet)
 
     return {
         "status": "uploaded",
@@ -339,4 +436,5 @@ def publish_csv_to_google_sheets(
         "log_sheet": log_title,
         "rows_uploaded": rows_written,
         "daily_log": "upserted",
+        "header_formatting": header_formatting,
     }
