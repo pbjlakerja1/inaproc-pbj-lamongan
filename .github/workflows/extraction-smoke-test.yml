@@ -1,0 +1,56 @@
+name: INAPROC CSV extraction smoke test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: inaproc-extraction-smoke-test
+  cancel-in-progress: false
+
+jobs:
+  extraction-smoke-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      INAPROC_TAHUN: "2026"
+      INAPROC_JENIS: "4"
+      INAPROC_INSTANSI: "D174"
+      INAPROC_EXPECTED_AGENCY: "KAB. LAMONGAN"
+      OUTPUT_DIR: data
+      HEADLESS: "true"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Install Chromium for Playwright
+        run: python -m playwright install --with-deps chromium
+
+      - name: Run validator unit tests
+        run: python -m pytest -q
+
+      - name: Download and validate CSV through dashboard UI
+        run: python -m src.main
+
+      - name: Upload CSV for manual inspection
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: inaproc-realisasi-csv-smoke-test
+          path: data/*.csv
+          if-no-files-found: ignore
+          retention-days: 3
