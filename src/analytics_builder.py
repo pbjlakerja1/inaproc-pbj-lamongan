@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from decimal import Decimal
+import re
 from typing import Any
 
 from gspread import Spreadsheet
@@ -42,6 +43,27 @@ JENIS_HEADERS = (
     "total_nilai_umk",
     "persentase_realisasi",
 )
+
+
+def normalize_satker_name(value: object) -> str:
+    """Remove INAPROC's trailing satker code (or empty code marker) from a name."""
+    name = " ".join(str(value or "").split())
+    # Examples: "DINAS ... - 1.03.0.00.0.00.05.0000",
+    # "BAGIAN PBJ - 324639", and "PUSKESMAS ... -".
+    name = re.sub(r"\\s+-\\s*(?:[0-9][0-9.]*)?$", "", name)
+    return name.strip()
+
+
+def _normalized_records(records: list[dict[str, str]]) -> list[dict[str, str]]:
+    """Copy records and standardize the satker label only in derived tables."""
+    normalized: list[dict[str, str]] = []
+    for record in records:
+        item = dict(record)
+        item["nama_satuan_kerja"] = normalize_satker_name(
+            record.get("nama_satuan_kerja", "")
+        )
+        normalized.append(item)
+    return normalized
 
 
 def _decimal(value: object) -> Decimal:
@@ -85,7 +107,15 @@ def _build_clean_table(records: list[dict[str, str]]) -> list[list[Any]]:
     headers = list(EXPECTED_COLUMNS) + list(CLEAN_EXTRA_COLUMNS)
     table: list[list[Any]] = [[format_display_header(value) for value in headers]]
 
-    for record in records:
+    ordered_records = sorted(
+        _normalized_records(records),
+        key=lambda record: (
+            record.get("nama_satuan_kerja", "").casefold(),
+            record.get("nama_paket", "").casefold(),
+            record.get("kode_paket", "").casefold(),
+        ),
+    )
+    for record in ordered_records:
         base = [_sheet_value(column, record.get(column, "")) for column in EXPECTED_COLUMNS]
         pagu = _decimal(record.get("nilai_pagu", ""))
         realisasi = _decimal(record.get("total_nilai", ""))
@@ -130,7 +160,7 @@ def _number(value: Decimal) -> int | float:
 
 def _build_opd_table(records: list[dict[str, str]]) -> list[list[Any]]:
     table = [[format_display_header(value) for value in OPD_HEADERS]]
-    for item in _aggregate(records, "nama_satuan_kerja"):
+    for item in _aggregate(_normalized_records(records), "nama_satuan_kerja"):
         pagu = item["pagu"]
         realisasi = item["realisasi"]
         table.append([
@@ -178,8 +208,8 @@ def build_analytics_worksheets(
         "MASTER_OPD": [
             ["Nama Satuan Kerja"],
             *[[name] for name in sorted(
-                {record.get("nama_satuan_kerja", "").strip() for record in records
-                 if record.get("nama_satuan_kerja", "").strip()},
+                {normalize_satker_name(record.get("nama_satuan_kerja", "")) for record in records
+                 if normalize_satker_name(record.get("nama_satuan_kerja", ""))},
                 key=str.casefold,
             )],
         ],
