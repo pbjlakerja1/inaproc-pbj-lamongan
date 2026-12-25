@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/inaproc-rup-refresh.yml"
+      - "scripts/refresh_rup_sheets.py"
+      - "src/rup_pipeline.py"
+      - "src/extractor.py"
   workflow_dispatch:
 
 permissions:
