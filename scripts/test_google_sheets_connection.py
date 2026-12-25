@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import traceback
 
 import gspread
 from google.oauth2.service_account import Credentials
@@ -55,9 +56,10 @@ def main() -> int:
     except Exception as exc:
         # Do not print credential JSON, access tokens, or private key material.
         print(
-            f"GOOGLE_SHEETS_CONNECTION_FAILED: {type(exc).__name__}: {exc}",
+            f"GOOGLE_SHEETS_CONNECTION_FAILED: {type(exc).__name__}: {exc!r}",
             file=sys.stderr,
         )
+        traceback.print_exc(file=sys.stderr)
         return 1
 
 
