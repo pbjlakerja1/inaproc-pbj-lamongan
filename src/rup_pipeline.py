@@ -15,6 +15,7 @@ from google.oauth2.service_account import Credentials
 from src.analytics_builder import _replace_table, normalize_satker_name
 from src.sheets_uploader import (
     _is_blank_row,
+    apply_worksheet_column_formats,
     format_display_header,
     format_non_raw_worksheet_headers,
     parse_indonesian_number,
@@ -222,6 +223,7 @@ def publish_rup_csv_to_google_sheets(
     from src.dashboard_builder import build_dashboard_tables
 
     dashboard = build_dashboard_tables(spreadsheet)
+    column_formatting = apply_worksheet_column_formats(spreadsheet)
     return {
         "status": "uploaded",
         "raw_sheet": "RAW_RUP",
@@ -231,4 +233,5 @@ def publish_rup_csv_to_google_sheets(
         "summary": summary,
         "header_formatting": headers,
         "dashboard": dashboard,
+        "column_formatting": column_formatting,
     }
