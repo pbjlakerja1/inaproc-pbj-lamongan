@@ -1,0 +1,70 @@
+name: INAPROC RUP export schema probe
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/probe-rup-export.yml"
+      - "scripts/probe_rup_export.py"
+      - "src/extractor.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: inaproc-rup-schema-probe
+  cancel-in-progress: false
+
+jobs:
+  probe-rup-export:
+    if: github.repository == 'pbjlakerja1/inaproc-pbj-lamongan' && github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, windows, x64]
+    timeout-minutes: 30
+    env:
+      INAPROC_TAHUN: "2026"
+      INAPROC_JENIS_KLPD: "4"
+      INAPROC_INSTANSI: "D174"
+      OUTPUT_DIR: data
+      HEADLESS: "false"
+      PLAYWRIGHT_BROWSER_CHANNEL: "chrome"
+      PYTHON_EXE: 'C:\Users\Aziz R\AppData\Local\Python\pythoncore-3.15-64\python.exe'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          clean: false
+          path: source
+
+      - name: Check local Python
+        working-directory: source
+        shell: powershell -ExecutionPolicy Bypass -File {0}
+        run: |
+          if (-not (Test-Path -LiteralPath $env:PYTHON_EXE)) {
+            throw "Python executable not found at PYTHON_EXE."
+          }
+          & "$env:PYTHON_EXE" --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Install dependencies
+        working-directory: source
+        shell: powershell -ExecutionPolicy Bypass -File {0}
+        run: |
+          & "$env:PYTHON_EXE" -m pip install -r requirements.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Download RUP CSV and inspect schema
+        working-directory: source
+        shell: powershell -ExecutionPolicy Bypass -File {0}
+        run: |
+          & "$env:PYTHON_EXE" scripts/probe_rup_export.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Preserve sample CSV as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: inaproc-rup-schema-probe
+          path: source/data/rup_2026_D174_schema_probe.csv
+          if-no-files-found: error
+          retention-days: 3
