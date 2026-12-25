@@ -1,0 +1,43 @@
+"""Populate analytics-ready Google Sheets tabs from RAW_REALISASI."""
+from __future__ import annotations
+
+import json
+import os
+
+import gspread
+from google.oauth2.service_account import Credentials
+
+from src.analytics_builder import build_analytics_worksheets
+from src.validator import EXPECTED_COLUMNS
+
+SCOPES = ["https://www.googleapis.com/auth/spreadsheets"]
+
+
+def main() -> int:
+    raw_credentials = os.getenv("GOOGLE_SERVICE_ACCOUNT_JSON", "").strip()
+    spreadsheet_id = os.getenv("GOOGLE_SPREADSHEET_ID", "").strip()
+    if not raw_credentials or not spreadsheet_id:
+        raise RuntimeError("Google Sheets credentials or spreadsheet ID are missing.")
+
+    credentials = Credentials.from_service_account_info(
+        json.loads(raw_credentials),
+        scopes=SCOPES,
+    )
+    spreadsheet = gspread.authorize(credentials).open_by_key(spreadsheet_id)
+    raw_sheet = spreadsheet.worksheet("RAW_REALISASI")
+    rows = raw_sheet.get_all_values()
+    if not rows or tuple(rows[0]) != EXPECTED_COLUMNS:
+        raise RuntimeError("RAW_REALISASI header does not match the validated 19-column schema.")
+
+    records = [
+        {column: (row[index] if index < len(row) else "") for index, column in enumerate(EXPECTED_COLUMNS)}
+        for row in rows[1:]
+        if any(str(value).strip() for value in row)
+    ]
+    result = build_analytics_worksheets(spreadsheet, records)
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
