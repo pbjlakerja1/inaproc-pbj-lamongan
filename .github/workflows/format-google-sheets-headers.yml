@@ -5,6 +5,8 @@ on:
   push:
     paths:
       - "scripts/run-header-format-once.txt"
+      - "scripts/format_google_sheets_headers.py"
+      - "src/sheets_uploader.py"
 
 permissions:
   contents: read
