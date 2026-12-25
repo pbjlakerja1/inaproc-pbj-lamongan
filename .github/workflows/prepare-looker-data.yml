@@ -22,12 +22,11 @@ concurrency:
 jobs:
   prepare-data:
     if: github.repository == 'pbjlakerja1/inaproc-pbj-lamongan' && github.ref == 'refs/heads/main'
-    runs-on: [self-hosted, windows, x64]
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
       GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
       GOOGLE_SPREADSHEET_ID: ${{ vars.GOOGLE_SPREADSHEET_ID }}
-      PYTHON_EXE: 'C:\Users\Aziz R\AppData\Local\Python\pythoncore-3.15-64\python.exe'
 
     steps:
       - name: Checkout repository
@@ -36,16 +35,18 @@ jobs:
           clean: false
           path: analytics-source
 
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
       - name: Install Google Sheets dependencies
         working-directory: analytics-source
-        shell: powershell -ExecutionPolicy Bypass -File {0}
         run: |
-          & "$env:PYTHON_EXE" -m pip install gspread google-auth
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m pip install --upgrade pip
+          python -m pip install gspread google-auth
 
-      - name: Build Looker Studio data tables
+      - name: Build Looker Studio data tables and apply column formats
         working-directory: analytics-source
-        shell: powershell -ExecutionPolicy Bypass -File {0}
         run: |
-          & "$env:PYTHON_EXE" scripts/prepare_looker_data.py
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python scripts/prepare_looker_data.py
