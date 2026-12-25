@@ -1,0 +1,43 @@
+name: Remove retired Google Sheets tabs
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/remove-unused-sheets.yml"
+      - "scripts/remove_unused_sheets.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  remove-tabs:
+    if: github.repository == 'pbjlakerja1/inaproc-pbj-lamongan' && github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, windows, x64]
+    timeout-minutes: 15
+    env:
+      GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+      GOOGLE_SPREADSHEET_ID: ${{ vars.GOOGLE_SPREADSHEET_ID }}
+      PYTHON_EXE: 'C:\Users\Aziz R\AppData\Local\Python\pythoncore-3.15-64\python.exe'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          clean: false
+          path: source
+
+      - name: Install dependencies
+        working-directory: source
+        shell: powershell -ExecutionPolicy Bypass -File {0}
+        run: |
+          & "$env:PYTHON_EXE" -m pip install -r requirements.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Delete and verify retired tabs
+        working-directory: source
+        shell: powershell -ExecutionPolicy Bypass -File {0}
+        run: |
+          & "$env:PYTHON_EXE" scripts/remove_unused_sheets.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
