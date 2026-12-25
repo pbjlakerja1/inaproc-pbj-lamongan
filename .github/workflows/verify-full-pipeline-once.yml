@@ -1,0 +1,67 @@
+name: Verify combined INAPROC realization and RUP pipeline
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/verify-full-pipeline-once.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: inaproc-full-pipeline-verification
+  cancel-in-progress: false
+
+jobs:
+  verify-full-pipeline:
+    if: github.repository == 'pbjlakerja1/inaproc-pbj-lamongan' && github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, windows, x64]
+    timeout-minutes: 60
+    env:
+      INAPROC_TAHUN: "2026"
+      INAPROC_JENIS: "4"
+      INAPROC_JENIS_KLPD: "4"
+      INAPROC_INSTANSI: "D174"
+      INAPROC_EXPECTED_AGENCY: "KAB. LAMONGAN"
+      OUTPUT_DIR: data
+      HEADLESS: "false"
+      PLAYWRIGHT_BROWSER_CHANNEL: "chrome"
+      UPLOAD_TO_GOOGLE_SHEETS: "true"
+      GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+      GOOGLE_SPREADSHEET_ID: ${{ vars.GOOGLE_SPREADSHEET_ID }}
+      GOOGLE_CURRENT_SHEET: "RAW_REALISASI"
+      GOOGLE_LOG_SHEET: "LOG_UPDATE"
+      PYTHON_EXE: 'C:\Users\Aziz R\AppData\Local\Python\pythoncore-3.15-64\python.exe'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          clean: false
+          path: source
+
+      - name: Check local Python
+        working-directory: source
+        shell: powershell -ExecutionPolicy Bypass -File {0}
+        run: |
+          if (-not (Test-Path -LiteralPath $env:PYTHON_EXE)) {
+            throw "Python executable not found at PYTHON_EXE."
+          }
+          & "$env:PYTHON_EXE" --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Install dependencies
+        working-directory: source
+        shell: powershell -ExecutionPolicy Bypass -File {0}
+        run: |
+          & "$env:PYTHON_EXE" -m pip install -r requirements.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Run combined realization and RUP pipeline
+        working-directory: source
+        shell: powershell -ExecutionPolicy Bypass -File {0}
+        run: |
+          & "$env:PYTHON_EXE" -m src.main
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
