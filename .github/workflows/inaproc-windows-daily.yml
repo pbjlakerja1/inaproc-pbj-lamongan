@@ -39,8 +39,10 @@ jobs:
         uses: actions/checkout@v4
         with:
           clean: false
+          path: source
 
       - name: Check local Python
+        working-directory: source
         shell: powershell -ExecutionPolicy Bypass -File {0}
         run: |
           if (-not (Test-Path -LiteralPath $env:PYTHON_EXE)) {
@@ -50,6 +52,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Install Python dependencies
+        working-directory: source
         shell: powershell -ExecutionPolicy Bypass -File {0}
         run: |
           & "$env:PYTHON_EXE" -m pip install --upgrade pip
@@ -58,12 +61,14 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Run validator and uploader unit tests
+        working-directory: source
         shell: powershell -ExecutionPolicy Bypass -File {0}
         run: |
           & "$env:PYTHON_EXE" -m pytest -q
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Download, validate, and publish to Google Sheets
+        working-directory: source
         shell: powershell -ExecutionPolicy Bypass -File {0}
         run: |
           & "$env:PYTHON_EXE" -m src.main
