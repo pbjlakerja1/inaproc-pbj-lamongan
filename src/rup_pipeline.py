@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 import gspread
+from gspread.exceptions import WorksheetNotFound
 from google.oauth2.service_account import Credentials
 
 from src.analytics_builder import _replace_table, normalize_satker_name
@@ -249,7 +250,7 @@ def _build_rup_realisasi_match(
 def _publish_raw_rup(spreadsheet, values: list[list[object]]) -> int:
     try:
         worksheet = spreadsheet.worksheet("RAW_RUP")
-    except gspread.WorksheetNotFound:
+    except WorksheetNotFound:
         worksheet = spreadsheet.add_worksheet(title="RAW_RUP", rows=max(1000, len(values)), cols=len(RUP_COLUMNS))
     existing_header = worksheet.row_values(1)
     if existing_header and existing_header != list(RUP_COLUMNS):
