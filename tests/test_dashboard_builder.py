@@ -22,6 +22,11 @@ class FakeSpreadsheet:
         return self.tabs[title]
 
 
+def test_unclassified_source_method_values_are_grouped_together():
+    assert builder._method("Dikecualikan") == "Lainnya/Tidak Terklasifikasi"
+    assert builder._method("Tidak terdefinisi pada sumber data") == "Lainnya/Tidak Terklasifikasi"
+
+
 def test_excludes_only_tender_non_tender_and_selection_at_pemilihan_selesai():
     assert builder._is_excluded_realization({
         "metode_pengadaan": "Tender",
