@@ -8,7 +8,7 @@ Repository sekarang menyediakan:
 - Ekstraksi CSV melalui tombol **Download CSV** pada dashboard INAPROC dengan Playwright.
 - Validasi struktur dan konsistensi data sebelum publikasi.
 - Workflow Windows **self-hosted runner** untuk menjalankan Chrome lokal dan Playwright.
-- Publisher Google Sheets ke tab `Realisasi_Terkini` dan `Log_Update`.
+- Publisher Google Sheets ke tab `RAW_REALISASI` dan `LOG_UPDATE`, lalu membangun tabel olahan untuk Looker Studio.
 
 **Otomasi end-to-end belum dianggap aktif sampai runner Windows, kredensial Google Sheets, dan uji manual berhasil.** Jadwal harian dikunci oleh variable `ENABLE_DAILY_PIPELINE=true`, sehingga belum berjalan otomatis hanya karena workflow digabung ke `main`.
 
@@ -77,19 +77,29 @@ Setelah itu workflow dijalankan setiap hari pukul 05.07 WIB. Untuk menonaktifkan
 
 ### D. Struktur Google Sheets
 
-**Tab `Realisasi_Terkini`**
+**Tab `RAW_REALISASI`**
 - Berisi seluruh baris terbaru dari CSV dengan 19 kolom sumber.
 - `nilai_pagu`, `total_nilai`, `nilai_pdn`, `nilai_umk`, dan `tahun_anggaran` disimpan sebagai angka.
 - `kode_paket` dan `kode_rup` tetap berupa teks supaya nol di depan tidak hilang.
 - Tab yang sama diperbarui agar ID tab tidak berubah dan koneksi Looker Studio tetap mengarah ke tab yang sama.
 - Baris lama di bagian bawah dibersihkan menggunakan nilai kosong dalam permintaan update yang sama; tidak ada operasi clear terpisah sebelum penulisan data.
 
-**Tab `Log_Update`**
+**Tab `LOG_UPDATE`**
 - Menyimpan satu ringkasan per tanggal lokal Asia/Jakarta.
 - Memuat waktu update, jumlah baris, paket unik, duplikasi kode paket, kode RUP kosong, total pagu, total realisasi, PDN, UMK, dan selisih terhadap baseline 8.382 baris.
 - Jika workflow diulang pada tanggal yang sama, baris tanggal itu diperbarui, bukan ditambahkan sebagai duplikat baru.
 
-Untuk Looker Studio, gunakan `Realisasi_Terkini` sebagai sumber data utama. Gunakan `Log_Update` sebagai sumber terpisah untuk grafik ringkasan perubahan harian.
+### E. Tabel olahan untuk Looker Studio
+
+Setelah data RAW berhasil diperbarui, pipeline juga membangun:
+- `CLEAN_REALISASI`: seluruh data realisasi dengan 19 kolom sumber, ditambah persentase realisasi, sisa pagu, dan indikator ketersediaan kode RUP.
+- `REKAP_OPD`: agregasi jumlah paket, pagu, realisasi, PDN, UMK, persentase realisasi, dan paket tanpa kode RUP per satuan kerja.
+- `REKAP_JENIS`: agregasi nilai dan jumlah paket per jenis pengadaan.
+- `MASTER_OPD`: daftar satuan kerja yang ditemukan pada snapshot realisasi.
+
+Untuk Looker Studio, gunakan `CLEAN_REALISASI` sebagai sumber data detail, `REKAP_OPD` dan `REKAP_JENIS` untuk visualisasi agregat, serta `LOG_UPDATE` untuk tren perubahan snapshot harian.
+
+Tab `CLEAN_RUP` dan `REKAP_RUP_REALISASI` belum dibangun karena tab `RAW_RUP` belum memiliki sumber data RUP. Tab `REKAP_BULAN` juga belum dibangun karena CSV realisasi saat ini tidak memuat tanggal transaksi. Ketiga analisis tersebut tidak akan diisi dengan data perkiraan.
 
 ## Validasi yang dilakukan
 
