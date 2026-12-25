@@ -34,7 +34,7 @@ def main():
     nonempty_names = [name for name in clean_names if name]
     import re
     suffix_violations = [name for name in nonempty_names
-                         if re.search(r"\\s+-\\s*(?:[0-9][0-9.]*)?$", name)]
+                         if re.search(r"\s+-\\s*(?:[0-9][0-9.]*)?$", name)]
     sorted_ok = nonempty_names == sorted(nonempty_names, key=str.casefold)
     print(json.dumps({
         "raw_distinct_names": len(counts),
