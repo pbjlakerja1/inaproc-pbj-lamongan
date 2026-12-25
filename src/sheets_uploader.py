@@ -126,6 +126,11 @@ def read_csv_for_sheets(csv_path: Path) -> tuple[list[list[object]], list[dict[s
     return values, records
 
 
+def _is_blank_row(row: list[object] | tuple[object, ...]) -> bool:
+    """Return True when a worksheet row has no non-whitespace values."""
+    return not any(str(value).strip() for value in row)
+
+
 def _sum_money(records: list[dict[str, str]], column: str) -> int | float:
     total = Decimal("0")
     for record in records:
@@ -218,7 +223,9 @@ def _upsert_daily_log(
     )
     existing = worksheet.get_all_values()
 
-    if not existing:
+    # An empty Google Sheets tab may be returned by gspread as [[]],
+    # rather than []. Treat a blank first row as an uninitialized log tab.
+    if not existing or _is_blank_row(existing[0]):
         worksheet.update(
             values=[LOG_COLUMNS],
             range_name="A1:M1",
