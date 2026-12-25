@@ -63,7 +63,7 @@ def format_display_header(value: object) -> str:
     raw = str(value or "").strip()
     if not raw:
         return ""
-    words = [word for word in re.split(r"[_\\s]+", raw) if word]
+    words = [word for word in re.split(r"[_\s]+", raw) if word]
     return " ".join(
         HEADER_ACRONYMS.get(word.casefold(), word[:1].upper() + word[1:].lower())
         for word in words
