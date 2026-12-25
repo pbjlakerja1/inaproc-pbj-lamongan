@@ -35,7 +35,7 @@ def test_clean_table_adds_percentage_remaining_and_rup_status():
     assert table[0][-3:] == [
         "Persentase Realisasi",
         "Sisa Pagu",
-        "Status Kode Rup",
+        "Status Kode RUP",
     ]
     assert table[1][-3] == 0.4
     assert table[1][-2] == 600000
@@ -61,7 +61,7 @@ def test_opd_summary_groups_packages_and_sums_amounts():
         "Total Nilai PDN",
         "Total Nilai UMK",
         "Persentase Realisasi",
-        "Paket Tanpa Kode Rup",
+        "Paket Tanpa Kode RUP",
     ]
     dinas_a = next(row for row in table[1:] if row[0] == "DINAS A")
     assert dinas_a[1] == 2
