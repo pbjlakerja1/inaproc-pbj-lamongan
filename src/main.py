@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 
 from dotenv import load_dotenv
 
-from src.extractor import download_realisasi_csv
+from src.extractor import download_realisasi_csv, download_rup_csv
 from src.validator import inspect_csv
 
 
@@ -57,6 +57,9 @@ def main() -> int:
     output_path = output_dir / (
         f"realisasi_{year}_{agency_code}_{timestamp}.csv"
     )
+    rup_output_path = output_dir / (
+        f"rup_{year}_{agency_code}_{timestamp}.csv"
+    )
 
     try:
         downloaded_file = download_realisasi_csv(
@@ -66,8 +69,22 @@ def main() -> int:
             output_path=output_path,
             headless=_env_bool("HEADLESS", True),
         )
+        downloaded_rup_file = download_rup_csv(
+            year=year,
+            agency_type=os.getenv("INAPROC_JENIS_KLPD", agency_type),
+            agency_code=agency_code,
+            output_path=rup_output_path,
+            headless=_env_bool("HEADLESS", True),
+        )
         summary = inspect_csv(
             downloaded_file,
+            expected_year=year,
+            expected_agency=expected_agency,
+        )
+        from src.rup_pipeline import read_and_validate_rup_csv
+
+        _, _, rup_summary = read_and_validate_rup_csv(
+            downloaded_rup_file,
             expected_year=year,
             expected_agency=expected_agency,
         )
@@ -76,6 +93,9 @@ def main() -> int:
             "source": "INAPROC dashboard UI / Download CSV",
             "file_name": downloaded_file.name,
             "file_size_bytes": downloaded_file.stat().st_size,
+            "rup_file_name": downloaded_rup_file.name,
+            "rup_file_size_bytes": downloaded_rup_file.stat().st_size,
+            "rup": rup_summary,
             "browser_channel": os.getenv("PLAYWRIGHT_BROWSER_CHANNEL", "playwright-chromium"),
             **summary,
         }
@@ -86,6 +106,13 @@ def main() -> int:
             result["google_sheets"] = publish_csv_to_google_sheets(
                 downloaded_file,
                 validation_summary=summary,
+            )
+            from src.rup_pipeline import publish_rup_csv_to_google_sheets
+
+            result["google_sheets_rup"] = publish_rup_csv_to_google_sheets(
+                downloaded_rup_file,
+                expected_year=year,
+                expected_agency=expected_agency,
             )
 
         print(json.dumps(result, ensure_ascii=False, indent=2))
