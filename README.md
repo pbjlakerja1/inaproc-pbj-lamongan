@@ -25,6 +25,8 @@ File workflow: `.github/workflows/inaproc-windows-daily.yml`
 
 Workflow hanya dipicu oleh jadwal atau tindakan manual, bukan oleh pull request. Runner harus didaftarkan pada repository ini saja, bukan dibuka untuk repository yang tidak dipercaya.
 
+**Catatan keamanan karena repository saat ini bersifat public:** dokumentasi GitHub menyarankan self-hosted runner terutama untuk repository private. Workflow ini sengaja tidak memiliki trigger pull request dan hanya bisa menjalankan pekerjaan pada branch `main` melalui jadwal atau tindakan manual. Jangan menambahkan trigger `pull_request`, `pull_request_target`, atau workflow lain dari kode yang belum dipercaya ke runner Windows ini. Pertimbangkan mengubah repository menjadi private sebelum menyimpan runner yang memiliki akses ke jaringan atau file internal.
+
 ### A. Menambahkan self-hosted runner Windows
 
 1. Pada GitHub repository, buka **Settings → Actions → Runners → New self-hosted runner**.
