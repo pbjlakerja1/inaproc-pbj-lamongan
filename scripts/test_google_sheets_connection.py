@@ -36,6 +36,10 @@ def main() -> int:
         stage = "authorize_gspread_client"
         client = gspread.authorize(credentials)
 
+        # Safe diagnostics: email and spreadsheet ID are identifiers, not credentials.
+        print(f"SERVICE_ACCOUNT_EMAIL: {service_email}", flush=True)
+        print(f"TARGET_SPREADSHEET_ID: {spreadsheet_id}", flush=True)
+
         stage = "open_spreadsheet_by_id"
         spreadsheet = client.open_by_key(spreadsheet_id)
 
