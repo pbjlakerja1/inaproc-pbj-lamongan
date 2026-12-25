@@ -303,6 +303,33 @@ def publish_rup_csv_to_google_sheets(
     match_rows = _build_rup_realisasi_match(rup_records, raw_realisasi)
     clean_written = _replace_table(spreadsheet, "CLEAN_RUP", clean_rows)
     match_written = _replace_table(spreadsheet, "REKAP_RUP_REALISASI", match_rows)
+
+    # Read back the published ranges so a successful API write is also verified.
+    readback = {
+        "RAW_RUP": sum(
+            1 for row in spreadsheet.worksheet("RAW_RUP").get_all_values()[1:]
+            if not _is_blank_row(row)
+        ),
+        "CLEAN_RUP": sum(
+            1 for row in spreadsheet.worksheet("CLEAN_RUP").get_all_values()[1:]
+            if not _is_blank_row(row)
+        ),
+        "REKAP_RUP_REALISASI": sum(
+            1 for row in spreadsheet.worksheet("REKAP_RUP_REALISASI").get_all_values()[1:]
+            if not _is_blank_row(row)
+        ),
+    }
+    expected_readback = {
+        "RAW_RUP": rows_uploaded,
+        "CLEAN_RUP": clean_written,
+        "REKAP_RUP_REALISASI": match_written,
+    }
+    if readback != expected_readback:
+        raise RupValidationError(
+            f"Jumlah baris hasil baca ulang Google Sheets tidak sesuai: "
+            f"expected={expected_readback!r}, actual={readback!r}."
+        )
+
     headers = format_non_raw_worksheet_headers(spreadsheet)
     return {
         "status": "uploaded",
@@ -310,6 +337,7 @@ def publish_rup_csv_to_google_sheets(
         "rows_uploaded": rows_uploaded,
         "clean_rup_rows": clean_written,
         "rup_realisasi_rows": match_written,
+        "readback_verified": readback,
         "summary": summary,
         "header_formatting": headers,
     }
