@@ -45,6 +45,17 @@ def main() -> int:
 
         stage = "list_worksheets"
         worksheets = spreadsheet.worksheets()
+        target_header_names = {
+            "RAW_REALISASI",
+            "LOG_UPDATE",
+            "Realisasi_Terkini",
+            "Log_Update",
+        }
+        target_headers = [
+            {"title": sheet.title, "headers": sheet.row_values(1)}
+            for sheet in worksheets
+            if sheet.title in target_header_names
+        ]
 
         print(
             json.dumps(
@@ -57,6 +68,7 @@ def main() -> int:
                         {"title": sheet.title, "sheet_id": sheet.id}
                         for sheet in worksheets
                     ],
+                    "target_tab_headers": target_headers,
                     "mode": "read_only_no_cells_changed",
                 },
                 ensure_ascii=False,
