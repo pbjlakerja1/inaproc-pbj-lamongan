@@ -4,6 +4,12 @@ from __future__ import annotations
 import json
 import os
 import sys
+from pathlib import Path
+
+# Make the repository root importable when this file is run by path from Actions.
+REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
+if str(REPOSITORY_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPOSITORY_ROOT))
 
 import gspread
 from google.oauth2.service_account import Credentials
