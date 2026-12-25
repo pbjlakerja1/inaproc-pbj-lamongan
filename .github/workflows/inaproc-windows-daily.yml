@@ -30,29 +30,39 @@ jobs:
       UPLOAD_TO_GOOGLE_SHEETS: "true"
       GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
       GOOGLE_SPREADSHEET_ID: ${{ vars.GOOGLE_SPREADSHEET_ID }}
-      GOOGLE_CURRENT_SHEET: "Realisasi_Terkini"
-      GOOGLE_LOG_SHEET: "Log_Update"
+      GOOGLE_CURRENT_SHEET: "RAW_REALISASI"
+      GOOGLE_LOG_SHEET: "LOG_UPDATE"
+      PYTHON_EXE: 'C:\Users\Aziz R\AppData\Local\Python\pythoncore-3.15-64\python.exe'
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: pip
+      - name: Check local Python
+        shell: powershell -ExecutionPolicy Bypass -File {0}
+        run: |
+          if (-not (Test-Path -LiteralPath $env:PYTHON_EXE)) {
+            throw "Python executable not found at PYTHON_EXE."
+          }
+          & "$env:PYTHON_EXE" --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Install Python dependencies
-        shell: pwsh
+        shell: powershell -ExecutionPolicy Bypass -File {0}
         run: |
-          python -m pip install --upgrade pip
-          python -m pip install -r requirements.txt
+          & "$env:PYTHON_EXE" -m pip install --upgrade pip
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & "$env:PYTHON_EXE" -m pip install -r requirements.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Run validator and uploader unit tests
-        shell: pwsh
-        run: python -m pytest -q
+        shell: powershell -ExecutionPolicy Bypass -File {0}
+        run: |
+          & "$env:PYTHON_EXE" -m pytest -q
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Download, validate, and publish to Google Sheets
-        shell: pwsh
-        run: python -m src.main
+        shell: powershell -ExecutionPolicy Bypass -File {0}
+        run: |
+          & "$env:PYTHON_EXE" -m src.main
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
