@@ -56,6 +56,14 @@ def main() -> int:
             for sheet in worksheets
             if sheet.title in target_header_names
         ]
+        all_tab_headers = [
+            {
+                "title": sheet.title,
+                "headers": sheet.row_values(1),
+                "preserve_raw_header": sheet.title.upper().startswith("RAW"),
+            }
+            for sheet in worksheets
+        ]
         tab_occupancy = []
         for sheet in worksheets:
             if sheet.title in {"RAW_REALISASI", "LOG_UPDATE"}:
@@ -93,6 +101,7 @@ def main() -> int:
                         for sheet in worksheets
                     ],
                     "target_tab_headers": target_headers,
+                    "all_tab_headers": all_tab_headers,
                     "target_tab_occupancy": tab_occupancy,
                     "mode": "read_only_no_cells_changed",
                 },
