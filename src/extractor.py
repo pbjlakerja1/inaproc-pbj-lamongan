@@ -128,9 +128,11 @@ def download_realisasi_csv(
                 pass
 
         raise RuntimeError(
-            "Ekstraksi melalui UI INAPROC gagal. "
-            f"URL awal: {url}; URL akhir: {final_url}; "
-            f"judul halaman: {page_title!r}; penyebab: {exc}"
+            "Ekstraksi melalui UI INAPROC gagal.\\n"
+            f"URL awal: {url!r}\\n"
+            f"URL akhir: {final_url!r}\\n"
+            f"Judul halaman: {page_title!r}\\n"
+            f"Penyebab: {exc}"
         ) from exc
 
     finally:
