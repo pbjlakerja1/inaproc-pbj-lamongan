@@ -19,19 +19,25 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          clean: false
+          path: sheets-test
 
       - name: Check local Python
+        working-directory: sheets-test
         shell: powershell -ExecutionPolicy Bypass -File {0}
         run: |
           & "$env:PYTHON_EXE" --version
           & "$env:PYTHON_EXE" -m pip --version
 
       - name: Install Google Sheets dependencies
+        working-directory: sheets-test
         shell: powershell -ExecutionPolicy Bypass -File {0}
         run: |
           & "$env:PYTHON_EXE" -m pip install --upgrade gspread google-auth
 
       - name: Verify Google Sheets access (read-only)
+        working-directory: sheets-test
         shell: powershell -ExecutionPolicy Bypass -File {0}
         run: |
           & "$env:PYTHON_EXE" scripts/test_google_sheets_connection.py
