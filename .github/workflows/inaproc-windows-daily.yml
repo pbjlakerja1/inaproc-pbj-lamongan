@@ -15,8 +15,8 @@ concurrency:
 
 jobs:
   extract-validate-publish:
-    # Run only from the trusted default branch, never from fork pull requests.
-    if: github.repository == 'pbjlakerja1/inaproc-pbj-lamongan' && github.ref == 'refs/heads/main'
+    # Manual runs are allowed on main. Daily runs require an explicit repository variable.
+    if: github.repository == 'pbjlakerja1/inaproc-pbj-lamongan' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.ENABLE_DAILY_PIPELINE == 'true')
     runs-on: [self-hosted, windows, x64]
     timeout-minutes: 45
     env:
