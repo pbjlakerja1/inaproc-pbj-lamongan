@@ -15,6 +15,7 @@ from google.oauth2.service_account import Credentials
 
 from src.analytics_builder import build_analytics_worksheets
 from src.dashboard_builder import build_dashboard_tables
+from src.sheets_uploader import apply_worksheet_column_formats
 from src.validator import EXPECTED_COLUMNS
 
 SCOPES = ["https://www.googleapis.com/auth/spreadsheets"]
@@ -43,7 +44,13 @@ def main() -> int:
     ]
     analytics = build_analytics_worksheets(spreadsheet, records)
     dashboard = build_dashboard_tables(spreadsheet)
-    result = {"status": "success", "analytics": analytics, "dashboard": dashboard}
+    column_formatting = apply_worksheet_column_formats(spreadsheet)
+    result = {
+        "status": "success",
+        "analytics": analytics,
+        "dashboard": dashboard,
+        "column_formatting": column_formatting,
+    }
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return 0
 
