@@ -197,3 +197,102 @@ def download_realisasi_csv(
                 browser.close()
             except Exception:
                 pass
+
+
+
+def build_rup_dashboard_url(year: int, agency_type: str, agency_code: str) -> str:
+    """Build the public RUP dashboard URL using its visible filter parameters."""
+    query = urlencode(
+        {
+            "tahun": str(year),
+            "jenis_klpd": str(agency_type),
+            "instansi": str(agency_code),
+        }
+    )
+    return f"https://data.inaproc.id/rup?{query}"
+
+
+def download_rup_csv(
+    *,
+    year: int,
+    agency_type: str,
+    agency_code: str,
+    output_path: Path,
+    headless: bool = True,
+) -> Path:
+    """Download the RUP CSV through the visible dashboard UI only."""
+    output_path = Path(output_path)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    url = build_rup_dashboard_url(year, agency_type, agency_code)
+
+    browser = None
+    context = None
+    page = None
+    try:
+        with sync_playwright() as playwright:
+            launch_options: dict[str, object] = {"headless": headless}
+            browser_channel = os.getenv("PLAYWRIGHT_BROWSER_CHANNEL", "").strip()
+            if browser_channel:
+                launch_options["channel"] = browser_channel
+
+            browser = playwright.chromium.launch(**launch_options)
+            context = browser.new_context(
+                accept_downloads=True,
+                locale="id-ID",
+                timezone_id="Asia/Jakarta",
+            )
+            page = context.new_page()
+            response = page.goto(
+                url,
+                wait_until="domcontentloaded",
+                timeout=60_000,
+            )
+            if response is not None and response.status >= 400:
+                raise RuntimeError(
+                    "Dashboard RUP menolak request. "
+                    + _http_error_diagnostics(response)
+                )
+
+            control = _find_download_control(page)
+            with page.expect_download(timeout=90_000) as download_info:
+                control.click(timeout=20_000)
+            download = download_info.value
+            failure = download.failure()
+            if failure:
+                raise RuntimeError(
+                    f"Browser melaporkan kegagalan unduhan RUP: {failure}"
+                )
+            download.save_as(str(output_path))
+
+        if not output_path.exists() or output_path.stat().st_size == 0:
+            raise RuntimeError(
+                "Unduhan RUP selesai tetapi file CSV tidak ditemukan atau kosong."
+            )
+        return output_path
+
+    except Exception as exc:
+        page_title = "unknown"
+        final_url = url
+        if page is not None:
+            try:
+                page_title = page.title()
+                final_url = page.url
+            except Exception:
+                pass
+        raise RuntimeError(
+            "Ekstraksi CSV RUP melalui UI INAPROC gagal. "
+            f"URL awal: {url!r}; URL akhir: {final_url!r}; "
+            f"Judul halaman: {page_title!r}; Penyebab: {exc}"
+        ) from exc
+
+    finally:
+        if context is not None:
+            try:
+                context.close()
+            except Exception:
+                pass
+        if browser is not None:
+            try:
+                browser.close()
+            except Exception:
+                pass
