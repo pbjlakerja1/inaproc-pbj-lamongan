@@ -56,6 +56,30 @@ def main() -> int:
             for sheet in worksheets
             if sheet.title in target_header_names
         ]
+        tab_occupancy = []
+        for sheet in worksheets:
+            if sheet.title in {"RAW_REALISASI", "LOG_UPDATE"}:
+                rows = sheet.get_all_values()
+                occupied_rows = [
+                    {
+                        "row_number": row_number,
+                        "non_empty_cells": sum(
+                            1 for value in row if str(value).strip()
+                        ),
+                    }
+                    for row_number, row in enumerate(rows, start=1)
+                    if any(str(value).strip() for value in row)
+                ]
+                tab_occupancy.append(
+                    {
+                        "title": sheet.title,
+                        "returned_rows": len(rows),
+                        "rows_with_values": occupied_rows[:15],
+                        "last_nonempty_row": (
+                            occupied_rows[-1]["row_number"] if occupied_rows else None
+                        ),
+                    }
+                )
 
         print(
             json.dumps(
@@ -69,6 +93,7 @@ def main() -> int:
                         for sheet in worksheets
                     ],
                     "target_tab_headers": target_headers,
+                    "target_tab_occupancy": tab_occupancy,
                     "mode": "read_only_no_cells_changed",
                 },
                 ensure_ascii=False,
