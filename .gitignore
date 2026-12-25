@@ -229,3 +229,7 @@ __marimo__/
 /logs/*.log
 /playwright-report/
 test-results/
+
+# Google service-account credentials must never be committed
+*service-account*.json
+*credentials*.json
