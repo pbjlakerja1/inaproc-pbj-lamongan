@@ -22,6 +22,7 @@ jobs:
     env:
       INAPROC_TAHUN: "2026"
       INAPROC_JENIS: "4"
+      INAPROC_JENIS_KLPD: "4"
       INAPROC_INSTANSI: "D174"
       INAPROC_EXPECTED_AGENCY: "KAB. LAMONGAN"
       OUTPUT_DIR: data
