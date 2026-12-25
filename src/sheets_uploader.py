@@ -428,6 +428,9 @@ def publish_csv_to_google_sheets(
         validation_summary=validation_summary,
     )
     header_formatting = format_non_raw_worksheet_headers(spreadsheet)
+    from src.analytics_builder import build_analytics_worksheets
+
+    analytics = build_analytics_worksheets(spreadsheet, records)
 
     return {
         "status": "uploaded",
@@ -437,4 +440,5 @@ def publish_csv_to_google_sheets(
         "rows_uploaded": rows_written,
         "daily_log": "upserted",
         "header_formatting": header_formatting,
+        "analytics": analytics,
     }
