@@ -44,9 +44,13 @@ export default async ({ page }) => {
   const preview = bodyText.replace(/\s+/g, " ").slice(0, 350);
 
   const cfMitigated = String(headers["cf-mitigated"] || "").toLowerCase();
+  const pageText = title + " " + preview;
   const challengeText =
     /just a moment|checking your browser|verify you are human|attention required|enable javascript and cookies/i
-      .test(title + " " + preview);
+      .test(pageText);
+  const accessDeniedText =
+    /akses ditolak|kami mengamankan situs ini|aktivitas yang tidak biasa|access denied|request blocked|you have been blocked/i
+      .test(pageText);
 
   return {
     navigation_status: navigationResponse
@@ -58,6 +62,7 @@ export default async ({ page }) => {
     cf_ray: headers["cf-ray"] || null,
     cf_mitigated: headers["cf-mitigated"] || null,
     challenge_detected: cfMitigated === "challenge" || challengeText,
+    access_denied_detected: accessDeniedText,
     navigation_error: navigationError,
     body_preview: preview
   };
@@ -123,14 +128,29 @@ def main() -> int:
 
     navigation_status = result.get("navigation_status")
     challenge_detected = bool(result.get("challenge_detected"))
+    access_denied_detected = bool(result.get("access_denied_detected"))
     passed = (
         browserless_status == 200
         and navigation_status == 200
         and not challenge_detected
+        and not access_denied_detected
         and not result.get("navigation_error")
     )
-    result["status"] = "passed" if passed else "stopped"
+    if access_denied_detected or navigation_status == 403:
+        result["status"] = "access_denied"
+    elif challenge_detected:
+        result["status"] = "challenge_detected"
+    else:
+        result["status"] = "passed" if passed else "stopped"
     print(json.dumps(result, ensure_ascii=False, indent=2))
+
+    if access_denied_detected or navigation_status == 403:
+        print(
+            "INAPROC menolak akses dari Browserless (HTTP 403). "
+            "Pengujian dihentikan; tidak ada upaya bypass.",
+            file=sys.stderr,
+        )
+        return 1
 
     if challenge_detected:
         print(
