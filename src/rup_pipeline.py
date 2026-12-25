@@ -1,4 +1,4 @@
-"""RUP CSV validation, Google Sheets publishing, and RUP-vs-realization matching."""
+"""RUP CSV validation and Google Sheets publishing."""
 from __future__ import annotations
 
 import csv
@@ -219,6 +219,9 @@ def publish_rup_csv_to_google_sheets(
         )
 
     headers = format_non_raw_worksheet_headers(spreadsheet)
+    from src.dashboard_builder import build_dashboard_tables
+
+    dashboard = build_dashboard_tables(spreadsheet)
     return {
         "status": "uploaded",
         "raw_sheet": "RAW_RUP",
@@ -227,4 +230,5 @@ def publish_rup_csv_to_google_sheets(
         "readback_verified": readback,
         "summary": summary,
         "header_formatting": headers,
+        "dashboard": dashboard,
     }
