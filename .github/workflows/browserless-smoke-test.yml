@@ -1,0 +1,29 @@
+name: Browserless INAPROC smoke test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: browserless-inaproc-smoke-test
+  cancel-in-progress: false
+
+jobs:
+  browserless-smoke-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Open INAPROC through Browserless (read-only test)
+        env:
+          BROWSERLESS_TOKEN: ${{ secrets.BROWSERLESS_TOKEN }}
+        run: python scripts/browserless_smoke_test.py
