@@ -8,6 +8,7 @@ on:
       - "src/analytics_builder.py"
       - "src/dashboard_builder.py"
       - "src/rup_pipeline.py"
+      - "src/sheets_uploader.py"
       - "scripts/prepare_looker_data.py"
       - ".github/workflows/prepare-looker-data.yml"
 
