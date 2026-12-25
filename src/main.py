@@ -8,6 +8,8 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from dotenv import load_dotenv
+
 from src.extractor import download_realisasi_csv
 from src.validator import inspect_csv
 
@@ -20,6 +22,7 @@ def _env_bool(name: str, default: bool = True) -> bool:
 
 
 def main() -> int:
+    load_dotenv()
     try:
         year = int(os.getenv("INAPROC_TAHUN", "2026"))
     except ValueError:
