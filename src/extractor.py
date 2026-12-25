@@ -5,6 +5,7 @@ reconstruct request signatures, or inject browser credentials.
 """
 from __future__ import annotations
 
+import os
 import re
 from pathlib import Path
 from urllib.parse import urlencode
@@ -110,6 +111,7 @@ def download_realisasi_csv(
     """Download a CSV by navigating and clicking the dashboard UI.
 
     No API request signing, cookies, tokens, or credentials are fabricated.
+    Set PLAYWRIGHT_BROWSER_CHANNEL=chrome to use installed Google Chrome.
     """
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -121,7 +123,12 @@ def download_realisasi_csv(
 
     try:
         with sync_playwright() as playwright:
-            browser = playwright.chromium.launch(headless=headless)
+            launch_options: dict[str, object] = {"headless": headless}
+            browser_channel = os.getenv("PLAYWRIGHT_BROWSER_CHANNEL", "").strip()
+            if browser_channel:
+                launch_options["channel"] = browser_channel
+
+            browser = playwright.chromium.launch(**launch_options)
             context = browser.new_context(
                 accept_downloads=True,
                 locale="id-ID",
