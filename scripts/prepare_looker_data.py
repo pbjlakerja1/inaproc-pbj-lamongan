@@ -1,4 +1,4 @@
-"""Populate analytics-ready Google Sheets tabs from RAW_REALISASI."""
+"""Populate analytics and dashboard data marts from both INAPROC snapshots."""
 from __future__ import annotations
 
 import json
@@ -14,6 +14,7 @@ import gspread
 from google.oauth2.service_account import Credentials
 
 from src.analytics_builder import build_analytics_worksheets
+from src.dashboard_builder import build_dashboard_tables
 from src.validator import EXPECTED_COLUMNS
 
 SCOPES = ["https://www.googleapis.com/auth/spreadsheets"]
@@ -40,7 +41,9 @@ def main() -> int:
         for row in rows[1:]
         if any(str(value).strip() for value in row)
     ]
-    result = build_analytics_worksheets(spreadsheet, records)
+    analytics = build_analytics_worksheets(spreadsheet, records)
+    dashboard = build_dashboard_tables(spreadsheet)
+    result = {"status": "success", "analytics": analytics, "dashboard": dashboard}
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return 0
 
