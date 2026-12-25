@@ -195,7 +195,10 @@ def build_analytics_worksheets(
 
     report["built_by_separate_pipeline"] = {
         "CLEAN_RUP": "Dibangun setelah RAW_RUP diperbarui oleh pipeline RUP.",
-        "REKAP_RUP_REALISASI": "Dibangun melalui pencocokan kode RUP pada pipeline RUP.",
+        "DASHBOARD_RINGKASAN": "Dibangun setelah RAW_RUP dan RAW_REALISASI diperbarui.",
+        "DASHBOARD_OPD": "Dibangun setelah RAW_RUP dan RAW_REALISASI diperbarui.",
+        "DASHBOARD_CARA_PENGADAAN": "Dibangun setelah RAW_RUP dan RAW_REALISASI diperbarui.",
+        "DASHBOARD_METODE": "Dibangun setelah RAW_RUP dan RAW_REALISASI diperbarui.",
     }
     report["not_built"] = {
         "REKAP_BULAN": "CSV realisasi saat ini tidak menyediakan tanggal transaksi.",
