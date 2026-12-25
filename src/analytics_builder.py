@@ -221,9 +221,11 @@ def build_analytics_worksheets(
             "columns": len(rows[0]),
         }
 
+    report["built_by_separate_pipeline"] = {
+        "CLEAN_RUP": "Dibangun setelah RAW_RUP diperbarui oleh pipeline RUP.",
+        "REKAP_RUP_REALISASI": "Dibangun melalui pencocokan kode RUP pada pipeline RUP.",
+    }
     report["not_built"] = {
-        "CLEAN_RUP": "Belum ada sumber data RAW_RUP yang terisi.",
-        "REKAP_RUP_REALISASI": "Perlu data RUP untuk pencocokan kode RUP.",
         "REKAP_BULAN": "CSV realisasi saat ini tidak menyediakan tanggal transaksi.",
     }
     return report
