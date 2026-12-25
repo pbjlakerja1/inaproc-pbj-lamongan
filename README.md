@@ -4,21 +4,90 @@ Sistem otomasi ekstraksi dan monitoring realisasi PBJ Kabupaten Lamongan dari IN
 
 ## Status pengembangan
 
-Repository saat ini berisi **uji ekstraksi awal** melalui antarmuka dashboard INAPROC menggunakan Playwright. Integrasi Google Sheets dan sinkronisasi harian belum diaktifkan.
+Repository sekarang menyediakan:
+- Ekstraksi CSV melalui tombol **Download CSV** pada dashboard INAPROC dengan Playwright.
+- Validasi struktur dan konsistensi data sebelum publikasi.
+- Workflow Windows **self-hosted runner** untuk menjalankan Chrome lokal dan Playwright.
+- Publisher Google Sheets ke tab `Realisasi_Terkini` dan `Log_Update`.
 
-## Uji ekstraksi manual melalui GitHub Actions
+**Otomasi end-to-end belum dianggap aktif sampai runner Windows, kredensial Google Sheets, dan uji manual berhasil.** Jadwal harian dikunci oleh variable `ENABLE_DAILY_PIPELINE=true`, sehingga belum berjalan otomatis hanya karena workflow digabung ke `main`.
 
-Workflow **INAPROC CSV extraction smoke test** hanya berjalan saat dipicu manual:
+## Workflow ekstraksi harian Windows
 
-1. Buka tab **Actions** pada repository.
-2. Pilih workflow **INAPROC CSV extraction smoke test**.
-3. Klik **Run workflow**, gunakan branch `main`, lalu jalankan.
-4. Buka hasil run dan periksa log pada langkah unit test serta ekstraksi.
-5. Jika browser berhasil mengunduh CSV, ambil file dari bagian **Artifacts** bernama `inaproc-realisasi-csv-smoke-test`.
+File workflow: `.github/workflows/inaproc-windows-daily.yml`
 
-Artifact hanya disimpan selama 3 hari. CSV tidak dimasukkan ke commit repository.
+- Runner: Windows x64 self-hosted, pada komputer yang sama dengan koneksi internet lokal yang sudah dapat membuka INAPROC.
+- Browser: Google Chrome terpasang (`PLAYWRIGHT_BROWSER_CHANNEL=chrome`) yang dikendalikan Playwright dalam mode headless.
+- Jadwal: setiap hari pukul **05.07 WIB**.
+- Filter sumber: tahun 2026, jenis instansi 4, kode instansi D174.
+- Trigger manual: **Actions → INAPROC daily extraction and Google Sheets update → Run workflow**.
+- Trigger harian hanya aktif setelah variable repository `ENABLE_DAILY_PIPELINE` bernilai `true`.
 
-Workflow membuka halaman realisasi dengan parameter tahun 2026, jenis instansi 4, dan kode instansi D174, lalu mencoba menekan kontrol **Download CSV** di halaman tersebut.
+Workflow hanya dipicu oleh jadwal atau tindakan manual, bukan oleh pull request. Runner harus didaftarkan pada repository ini saja, bukan dibuka untuk repository yang tidak dipercaya.
+
+### A. Menambahkan self-hosted runner Windows
+
+1. Pada GitHub repository, buka **Settings → Actions → Runners → New self-hosted runner**.
+2. Pilih **Windows** dan arsitektur **x64**.
+3. Di komputer Windows, buat folder `C:\actions-runner` dan buka PowerShell **Run as administrator** pada folder tersebut.
+4. Ikuti perintah download dan konfigurasi yang ditampilkan GitHub. Token registrasi hanya berlaku sementara; jangan kirim atau commit token tersebut.
+5. Saat proses konfigurasi menanyakan apakah runner akan dipasang sebagai Windows Service, pilih **Yes**. Pilih akun Windows yang sama dengan akun tempat Google Chrome terpasang, terutama bila Chrome dipasang hanya untuk satu pengguna.
+6. Pastikan runner terlihat **Online** pada halaman Settings → Actions → Runners.
+7. Pastikan komputer tersambung internet dan tidak masuk Sleep/Hibernate pada waktu 05.07 WIB.
+
+GitHub menjalankan runner sebagai layanan Windows sehingga runner dapat aktif setelah Windows mulai, tanpa pengguna harus membuka terminal runner setiap hari. Komputer tetap harus menyala dan terhubung internet saat pekerjaan dijalankan.
+
+Panduan resmi:
+- https://docs.github.com/en/actions/how-tos/manage-runners/add-runners
+- https://docs.github.com/en/actions/how-tos/manage-runners/configure-runners
+
+### B. Menyiapkan Google Sheets
+
+1. Buat atau gunakan satu Google Spreadsheet untuk data realisasi.
+2. Pada Google Cloud Console, buat project dan aktifkan **Google Sheets API**.
+3. Buat Service Account dan unduh key JSON.
+4. Buka file JSON secara lokal, salin nilai `client_email`, lalu bagikan Google Spreadsheet kepada email tersebut dengan peran **Editor**.
+5. Pada repository GitHub, buka **Settings → Secrets and variables → Actions**.
+6. Tambahkan repository secret:
+   - Nama: `GOOGLE_SERVICE_ACCOUNT_JSON`
+   - Nilai: seluruh isi file JSON Service Account.
+7. Tambahkan repository variable:
+   - Nama: `GOOGLE_SPREADSHEET_ID`
+   - Nilai: ID di antara `/d/` dan `/edit` pada URL Google Spreadsheet.
+
+Jangan pernah menaruh JSON key, private key, token runner, cookie, atau kredensial di file repository, screenshot publik, log, maupun percakapan.
+
+### C. Menjalankan pengujian pertama
+
+Setelah runner Online dan secret/variable Google Sheets sudah dibuat:
+
+1. Buka **Actions → INAPROC daily extraction and Google Sheets update**.
+2. Klik **Run workflow** dan pilih branch `main`.
+3. Periksa setiap langkah: instalasi dependency, unit test, unduh CSV, validasi, lalu publikasi Google Sheets.
+4. Pastikan output akhir menyatakan `status: uploaded` dan jumlah baris sesuai dengan CSV.
+5. Periksa Google Spreadsheet: tab `Realisasi_Terkini` berisi data terbaru dan tab `Log_Update` memiliki ringkasan hari tersebut.
+
+Jika uji manual berhasil, buka **Settings → Secrets and variables → Actions → Variables** dan buat/ubah:
+- Nama: `ENABLE_DAILY_PIPELINE`
+- Nilai: `true`
+
+Setelah itu workflow dijalankan setiap hari pukul 05.07 WIB. Untuk menonaktifkannya kembali, ubah variable tersebut menjadi `false` atau hapus variable.
+
+### D. Struktur Google Sheets
+
+**Tab `Realisasi_Terkini`**
+- Berisi seluruh baris terbaru dari CSV dengan 19 kolom sumber.
+- `nilai_pagu`, `total_nilai`, `nilai_pdn`, `nilai_umk`, dan `tahun_anggaran` disimpan sebagai angka.
+- `kode_paket` dan `kode_rup` tetap berupa teks supaya nol di depan tidak hilang.
+- Tab yang sama diperbarui agar ID tab tidak berubah dan koneksi Looker Studio tetap mengarah ke tab yang sama.
+- Baris lama di bagian bawah dibersihkan menggunakan nilai kosong dalam permintaan update yang sama; tidak ada operasi clear terpisah sebelum penulisan data.
+
+**Tab `Log_Update`**
+- Menyimpan satu ringkasan per tanggal lokal Asia/Jakarta.
+- Memuat waktu update, jumlah baris, paket unik, duplikasi kode paket, kode RUP kosong, total pagu, total realisasi, PDN, UMK, dan selisih terhadap baseline 8.382 baris.
+- Jika workflow diulang pada tanggal yang sama, baris tanggal itu diperbarui, bukan ditambahkan sebagai duplikat baru.
+
+Untuk Looker Studio, gunakan `Realisasi_Terkini` sebagai sumber data utama. Gunakan `Log_Update` sebagai sumber terpisah untuk grafik ringkasan perubahan harian.
 
 ## Validasi yang dilakukan
 
@@ -28,30 +97,30 @@ Workflow membuka halaman realisasi dengan parameter tahun 2026, jenis instansi 4
 - `kode_paket` wajib terisi; duplikat hanya dilaporkan, tidak dihapus.
 - `kode_rup` kosong tetap dipertahankan dan dihitung.
 - Jumlah baris dibandingkan dengan baseline awal 8.382 baris sebagai informasi, bukan batas kelulusan.
-- Belum ada konversi angka, deduplikasi transaksi, penulisan Google Sheets, ataupun publikasi dashboard.
+- Jika ekstraksi atau validasi gagal, proses berhenti sebelum Google Sheets disentuh.
+- Google Sheets tidak dikosongkan lebih dulu sebelum upload. Publisher memperbarui tab data terkini melalui satu permintaan update range.
+
+## Uji ekstraksi manual melalui GitHub-hosted runner
+
+Workflow **INAPROC CSV extraction smoke test** tetap tersedia untuk diagnosis pada `ubuntu-latest`:
+1. Buka tab **Actions**.
+2. Pilih workflow **INAPROC CSV extraction smoke test**.
+3. Klik **Run workflow** dan pilih branch `main`.
+4. Jika berhasil mengunduh CSV, file tersedia pada artifact `inaproc-realisasi-csv-smoke-test` selama 3 hari.
+
+Pengujian GitHub-hosted runner sebelumnya mendapatkan HTTP 403 dari lapisan keamanan INAPROC. Workflow ini hanya alat diagnosis, bukan jalur ekstraksi harian yang direkomendasikan.
 
 ## Uji kompatibilitas CloakBrowser di GitHub Actions
 
-Workflow **CloakBrowser compatibility smoke test** dapat dijalankan manual untuk memastikan package dan Chromium CloakBrowser dapat diinstal serta dijalankan pada runner Ubuntu GitHub Actions.
+Workflow **CloakBrowser compatibility smoke test** hanya memastikan package dan Chromium CloakBrowser dapat diinstal serta dijalankan pada runner Ubuntu GitHub Actions.
 
-### Persiapan
-
-1. Buat free license key CloakBrowser melalui situs resminya: https://cloakbrowser.dev/free.
-2. Di repository, buka **Settings → Secrets and variables → Actions → New repository secret**.
-3. Buat secret bernama `CLOAKBROWSER_LICENSE_KEY` dan isi dengan key tersebut. Jangan menaruh key di source code, commit, log, atau pesan publik.
-4. Buka **Actions → CloakBrowser compatibility smoke test → Run workflow**.
-
-Workflow ini memasang CloakBrowser versi **0.7.0** secara terkunci agar hasil pengujian dapat direproduksi. Script juga mencatat versi package yang benar-benar terpasang. Workflow hanya membuka `https://example.com` sebagai halaman uji publik. Workflow **tidak mengakses INAPROC**, tidak menjalankan ekspor CSV, dan tidak mencoba melewati challenge atau kontrol akses situs lain. Hasil berhasil hanya membuktikan kompatibilitas instalasi/runtime CloakBrowser pada runner, bukan bahwa INAPROC dapat diakses.
-
-Wrapper Python CloakBrowser berlisensi MIT, tetapi binary Chromium memerlukan license key. Free key memerlukan pendaftaran email dan memiliki batas satu sesi bersamaan; periksa ketentuan terbaru pada dokumentasi resmi CloakBrowser.
+Workflow hanya membuka `https://example.com`. Workflow **tidak mengakses INAPROC**, tidak menjalankan ekspor CSV, dan tidak mencoba melewati challenge atau kontrol akses situs lain. Hasil berhasil hanya membuktikan kompatibilitas instalasi/runtime CloakBrowser pada runner, bukan bahwa INAPROC dapat diakses.
 
 ## Browserless: status dan batasan
 
 Workflow Browserless yang tersedia saat ini memakai endpoint `/function` untuk menguji navigasi dashboard secara read-only. Endpoint tersebut **bukan** Site Unblocking API.
 
-Dokumentasi Browserless saat ini menyediakan endpoint `/unblock` (juga tersedia sebagai alias `/chromium/unblock`) yang memang dirancang untuk menangani bot detection dan dapat mengembalikan HTML, cookie, screenshot, atau sesi browser. Fitur ini tidak diintegrasikan ke target INAPROC dalam repository ini. Penggunaannya terhadap layanan INAPROC harus mendapat persetujuan/otorisasi tertulis dari pengelola layanan terlebih dahulu.
-
-Perlu diperhitungkan bahwa Browserless menggunakan unit untuk waktu sesi browser dan lalu lintas proxy. Dokumentasi yang berlaku menyebut 1 unit per 30 detik sesi browser, 6 unit/MB untuk residential proxy, dan 2 unit/MB untuk datacenter proxy; paket gratis memiliki kuota bulanan terbatas. Karena itu, endpoint `/unblock` bukan solusi tanpa biaya dan tidak menjamin bahwa ekspor INAPROC akan berhasil.
+Endpoint Browserless untuk menangani bot detection tidak diintegrasikan ke target INAPROC dalam repository ini. Penggunaannya terhadap layanan INAPROC harus mendapat persetujuan/otorisasi tertulis dari pengelola layanan terlebih dahulu. Browserless juga memakai unit untuk sesi browser dan lalu lintas proxy, sehingga bukan solusi tanpa biaya dan tidak menjamin ekspor akan berhasil.
 
 Rujukan teknis:
 - https://docs.browserless.io/rest-apis/unblock
@@ -63,16 +132,18 @@ Persyaratan: Python 3.12 atau lebih baru.
 
 1. Buat virtual environment dan aktifkan.
 2. Install dependensi: `python -m pip install -r requirements.txt`.
-3. Install Chromium: `python -m playwright install chromium`.
+3. Install browser: `python -m playwright install chromium`.
 4. Salin `.env.example` menjadi `.env`. File ini hanya berisi parameter nonrahasia.
 5. Jalankan: `python -m src.main`.
 
-Variabel yang dapat diubah terdapat di `.env.example`. File `.env` tidak boleh dimasukkan ke Git.
+Untuk menguji penggunaan Chrome Stable yang terpasang, set `PLAYWRIGHT_BROWSER_CHANNEL=chrome`. Ini menggunakan executable Google Chrome yang tersedia, bukan menyalin profil, cookie, atau sesi pribadi Chrome pengguna.
+
+Untuk menjalankan upload lokal, siapkan `GOOGLE_SERVICE_ACCOUNT_JSON` dan `GOOGLE_SPREADSHEET_ID` secara aman lalu set `UPLOAD_TO_GOOGLE_SHEETS=true`. Jangan menyimpan file credential JSON ke repository.
 
 ## Batasan keamanan
 
 - Ekstraksi hanya melalui navigasi browser dan kontrol unduhan yang terlihat pada dashboard.
-- Kode tidak memanggil endpoint internal export, tidak membuat request signature, dan tidak memakai kembali nilai secret, nonce, atau signature.
+- Kode tidak memanggil endpoint internal export, tidak membuat request signature, dan tidak mencoba melewati challenge atau kontrol akses.
 - Tidak ada password, cookie, token, atau kredensial INAPROC dalam source code.
-- Jika dashboard meminta autentikasi tambahan atau menolak otomasi, proses akan berhenti. Jangan mencoba melewati pembatasan; evaluasi mekanisme akses resmi.
-- Workflow belum dijadwalkan harian. Jadwal baru diaktifkan setelah uji unduhan dan hasil validasi dikonfirmasi berhasil.
+- Jika dashboard meminta autentikasi tambahan atau menolak otomasi, proses akan berhenti; mintalah mekanisme akses resmi kepada pengelola layanan.
+- Self-hosted runner menjalankan kode repository pada PC sendiri. Jangan menambahkan trigger `pull_request` untuk menjalankannya dan batasi runner pada repository yang dipercaya.
