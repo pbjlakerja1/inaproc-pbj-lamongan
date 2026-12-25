@@ -50,7 +50,7 @@ def normalize_satker_name(value: object) -> str:
     name = " ".join(str(value or "").split())
     # Examples: "DINAS ... - 1.03.0.00.0.00.05.0000",
     # "BAGIAN PBJ - 324639", and "PUSKESMAS ... -".
-    name = re.sub(r"\s+-\\s*(?:[0-9][0-9.]*)?$", "", name)
+    name = re.sub(r"\s+-\s*(?:[0-9][0-9.]*)?$", "", name)
     return name.strip()
 
 
