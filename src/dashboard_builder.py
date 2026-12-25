@@ -10,7 +10,12 @@ from zoneinfo import ZoneInfo
 from gspread import Spreadsheet
 
 from src.analytics_builder import _replace_table, normalize_satker_name
-from src.sheets_uploader import format_display_header, parse_indonesian_number
+from src.sheets_uploader import (
+    date_to_sheet_serial,
+    datetime_to_sheet_serial,
+    format_display_header,
+    parse_indonesian_number,
+)
 
 METHOD_ORDER = (
     "E-Purchasing",
@@ -151,8 +156,8 @@ def build_dashboard_tables(spreadsheet: Spreadsheet) -> dict[str, Any]:
         "nilai_realisasi_dikecualikan",
     )
     summary_row = [[
-        now.date().isoformat(),
-        now.strftime("%Y-%m-%d %H:%M:%S"),
+        date_to_sheet_serial(now.date()),
+        datetime_to_sheet_serial(now),
         len(rup_records),
         _number(rup_total),
         len(included_realization),
