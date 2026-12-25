@@ -1,0 +1,65 @@
+"""Read-only connectivity check for the configured Google Sheets service account."""
+from __future__ import annotations
+
+import json
+import os
+import sys
+
+import gspread
+from google.oauth2.service_account import Credentials
+
+SCOPES = ["https://www.googleapis.com/auth/spreadsheets.readonly"]
+
+
+def main() -> int:
+    raw_credentials = os.getenv("GOOGLE_SERVICE_ACCOUNT_JSON", "").strip()
+    spreadsheet_id = os.getenv("GOOGLE_SPREADSHEET_ID", "").strip()
+
+    if not raw_credentials or not spreadsheet_id:
+        print(
+            "CONFIGURATION_ERROR: GOOGLE_SERVICE_ACCOUNT_JSON or "
+            "GOOGLE_SPREADSHEET_ID is missing.",
+            file=sys.stderr,
+        )
+        return 2
+
+    try:
+        info = json.loads(raw_credentials)
+        service_email = info.get("client_email", "")
+        credentials = Credentials.from_service_account_info(
+            info,
+            scopes=SCOPES,
+        )
+        client = gspread.authorize(credentials)
+        spreadsheet = client.open_by_key(spreadsheet_id)
+        worksheets = spreadsheet.worksheets()
+
+        print(
+            json.dumps(
+                {
+                    "status": "connected",
+                    "spreadsheet_title": spreadsheet.title,
+                    "spreadsheet_id": spreadsheet_id,
+                    "service_account": service_email,
+                    "worksheets": [
+                        {"title": sheet.title, "sheet_id": sheet.id}
+                        for sheet in worksheets
+                    ],
+                    "mode": "read_only_no_cells_changed",
+                },
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
+        return 0
+    except Exception as exc:
+        # Do not print credential JSON, access tokens, or private key material.
+        print(
+            f"GOOGLE_SHEETS_CONNECTION_FAILED: {type(exc).__name__}: {exc}",
+            file=sys.stderr,
+        )
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
