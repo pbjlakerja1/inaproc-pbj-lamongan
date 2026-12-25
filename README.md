@@ -8,7 +8,8 @@ Repository sekarang menyediakan:
 - Ekstraksi CSV melalui tombol **Download CSV** pada dashboard INAPROC dengan Playwright.
 - Validasi struktur dan konsistensi data sebelum publikasi.
 - Workflow Windows **self-hosted runner** untuk menjalankan Chrome lokal dan Playwright.
-- Publisher Google Sheets ke tab `RAW_REALISASI` dan `LOG_UPDATE`, lalu membangun tabel olahan untuk Looker Studio.
+- Ekstraksi CSV RUP melalui halaman RUP INAPROC dengan Playwright.
+- Publisher Google Sheets ke tab `RAW_REALISASI`, `RAW_RUP`, dan `LOG_UPDATE`, lalu membangun tabel olahan serta pencocokan RUP–realisasi untuk Looker Studio.
 
 **Otomasi end-to-end belum dianggap aktif sampai runner Windows, kredensial Google Sheets, dan uji manual berhasil.** Jadwal harian dikunci oleh variable `ENABLE_DAILY_PIPELINE=true`, sehingga belum berjalan otomatis hanya karena workflow digabung ke `main`.
 
@@ -19,7 +20,9 @@ File workflow: `.github/workflows/inaproc-windows-daily.yml`
 - Runner: Windows x64 self-hosted, pada komputer yang sama dengan koneksi internet lokal yang sudah dapat membuka INAPROC.
 - Browser: Google Chrome terpasang (`PLAYWRIGHT_BROWSER_CHANNEL=chrome`) yang dikendalikan Playwright dalam mode headless.
 - Jadwal: setiap hari pukul **05.07 WIB**.
-- Filter sumber: tahun 2026, jenis instansi 4, kode instansi D174.
+- Filter sumber realisasi: tahun 2026, jenis instansi 4, kode instansi D174.
+- Filter sumber RUP: tahun 2026, jenis KLPD 4, kode instansi D174.
+- Kedua CSV diunduh dan divalidasi sebelum publikasi ke Google Sheets.
 - Trigger manual: **Actions → INAPROC daily extraction and Google Sheets update → Run workflow**.
 - Trigger harian hanya aktif setelah variable repository `ENABLE_DAILY_PIPELINE` bernilai `true`.
 
@@ -84,6 +87,12 @@ Setelah itu workflow dijalankan setiap hari pukul 05.07 WIB. Untuk menonaktifkan
 - Tab yang sama diperbarui agar ID tab tidak berubah dan koneksi Looker Studio tetap mengarah ke tab yang sama.
 - Baris lama di bagian bawah dibersihkan menggunakan nilai kosong dalam permintaan update yang sama; tidak ada operasi clear terpisah sebelum penulisan data.
 
+**Tab `RAW_RUP`**
+- Berisi 13 kolom ekspor RUP dari halaman Rencana Umum Pengadaan.
+- `kode_rup` dipertahankan sebagai teks agar pencocokan tidak kehilangan format kode.
+- `tahun_anggaran` dan `total_nilai` disimpan sebagai angka.
+- Data mentah RUP diperbarui terpisah dari `RAW_REALISASI`.
+
 **Tab `LOG_UPDATE`**
 - Menyimpan satu ringkasan per tanggal lokal Asia/Jakarta.
 - Memuat waktu update, jumlah baris, paket unik, duplikasi kode paket, kode RUP kosong, total pagu, total realisasi, PDN, UMK, dan selisih terhadap baseline 8.382 baris.
@@ -96,6 +105,8 @@ Setelah data RAW berhasil diperbarui, pipeline juga membangun:
 - `REKAP_OPD`: agregasi jumlah paket, pagu, realisasi, PDN, UMK, persentase realisasi, dan paket tanpa kode RUP per satuan kerja.
 - `REKAP_JENIS`: agregasi nilai dan jumlah paket per jenis pengadaan.
 - `MASTER_OPD`: daftar satuan kerja yang ditemukan pada snapshot realisasi.
+- `CLEAN_RUP`: data RUP dengan nama satuan kerja dinormalisasi, diurutkan berdasarkan OPD dan nama paket.
+- `REKAP_RUP_REALISASI`: pencocokan penuh berdasarkan `kode_rup`, termasuk RUP yang belum terealisasi, realisasi yang belum memiliki pasangan RUP, dan paket tanpa kode RUP.
 
 Untuk Looker Studio, gunakan `CLEAN_REALISASI` sebagai sumber data detail, `REKAP_OPD` dan `REKAP_JENIS` untuk visualisasi agregat, serta `LOG_UPDATE` untuk tren perubahan snapshot harian.
 
