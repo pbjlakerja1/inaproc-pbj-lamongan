@@ -5,7 +5,7 @@ import csv
 import json
 import os
 import re
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -21,6 +21,38 @@ SCOPES = ["https://www.googleapis.com/auth/spreadsheets"]
 CURRENT_SHEET_DEFAULT = "Realisasi_Terkini"
 LOG_SHEET_DEFAULT = "Log_Update"
 MONEY_COLUMNS = {"nilai_pagu", "total_nilai", "nilai_pdn", "nilai_umk"}
+
+# These schemas cover RAW, CLEAN, REKAP, LOG, and Looker Studio data marts.
+MONEY_FIELDS = {
+    "nilai_pagu",
+    "total_nilai",
+    "nilai_pdn",
+    "nilai_umk",
+    "sisa_pagu",
+    "total_nilai_pagu",
+    "total_nilai_realisasi",
+    "total_nilai_rup",
+    "sisa_nilai_rup",
+    "nilai_realisasi_dikecualikan",
+    "selisih_dari_baseline",
+}
+PERCENTAGE_FIELDS = {"persentase_realisasi"}
+DATE_FIELDS = {"tanggal_snapshot", "tanggal_data"}
+DATETIME_FIELDS = {"waktu_update_wib", "waktu_update"}
+INTEGER_FIELDS = {
+    "tahun_anggaran",
+    "jumlah_baris",
+    "kode_paket_unik",
+    "duplikat_kode_paket",
+    "kode_rup_kosong",
+    "jumlah_paket",
+    "jumlah_paket_rup",
+    "jumlah_paket_realisasi",
+    "jumlah_paket_dikecualikan",
+    "paket_tanpa_kode_rup",
+}
+TEXT_IDENTIFIER_FIELDS = {"kode_paket", "kode_rup"}
+SHEETS_EPOCH = datetime(1899, 12, 30)
 LOG_COLUMNS = [
     "tanggal_snapshot",
     "waktu_update_wib",
@@ -129,6 +161,94 @@ def format_non_raw_worksheet_headers(
         "tabs_changed": len(changed),
         "changed": changed,
         "tabs_skipped": skipped,
+    }
+
+
+def _normalize_sheet_header(value: object) -> str:
+    """Normalize snake_case and display headers to one comparable key."""
+    raw = str(value or "").strip().casefold()
+    return re.sub(r"[^a-z0-9]+", "_", raw).strip("_")
+
+
+def date_to_sheet_serial(value: date) -> int:
+    """Convert a Python date to a Google Sheets serial date number."""
+    return (datetime(value.year, value.month, value.day) - SHEETS_EPOCH).days
+
+
+def datetime_to_sheet_serial(value: datetime) -> float:
+    """Convert a local/naive datetime to a Google Sheets serial date-time number."""
+    local_value = value.replace(tzinfo=None)
+    return (local_value - SHEETS_EPOCH).total_seconds() / 86400
+
+
+def _column_number_format(header: object) -> dict[str, str] | None:
+    """Return a Google Sheets number format based on a worksheet header."""
+    key = _normalize_sheet_header(header)
+    if key in MONEY_FIELDS:
+        return {"type": "CURRENCY", "pattern": '"Rp" #,##0;-"Rp" #,##0'}
+    if key in PERCENTAGE_FIELDS:
+        return {"type": "PERCENT", "pattern": "0.00%"}
+    if key in DATE_FIELDS:
+        return {"type": "DATE", "pattern": "dd mmm yyyy"}
+    if key in DATETIME_FIELDS:
+        return {"type": "DATE_TIME", "pattern": "dd mmm yyyy hh:mm:ss"}
+    if key in INTEGER_FIELDS:
+        return {"type": "NUMBER", "pattern": "#,##0"}
+    if key in TEXT_IDENTIFIER_FIELDS:
+        return {"type": "TEXT", "pattern": "@"}
+    return None
+
+
+def apply_worksheet_column_formats(spreadsheet: gspread.Spreadsheet) -> dict[str, object]:
+    """Apply type-specific number formats to entire data columns in every worksheet.
+
+    The format is applied from row 2 through the entire column, so newly appended
+    rows inherit the same format. Only numberFormat is changed; existing fonts,
+    fills, borders, alignment, widths, and header styling are preserved.
+    """
+    requests: list[dict[str, object]] = []
+    formatted_columns: list[dict[str, object]] = []
+
+    for worksheet in spreadsheet.worksheets():
+        headers = worksheet.row_values(1)
+        if not headers:
+            continue
+
+        for column_index, header in enumerate(headers):
+            number_format = _column_number_format(header)
+            if number_format is None:
+                continue
+            requests.append({
+                "repeatCell": {
+                    "range": {
+                        "sheetId": worksheet.id,
+                        "startRowIndex": 1,
+                        "startColumnIndex": column_index,
+                        "endColumnIndex": column_index + 1,
+                    },
+                    "cell": {
+                        "userEnteredFormat": {
+                            "numberFormat": number_format,
+                        }
+                    },
+                    "fields": "userEnteredFormat.numberFormat",
+                }
+            })
+            formatted_columns.append({
+                "tab": worksheet.title,
+                "column": column_index + 1,
+                "header": str(header),
+                "type": number_format["type"],
+            })
+
+    if requests:
+        spreadsheet.batch_update({"requests": requests})
+
+    return {
+        "columns_formatted": len(formatted_columns),
+        "tabs_affected": len({item["tab"] for item in formatted_columns}),
+        "formatted": formatted_columns,
+        "applies_to_future_rows": True,
     }
 
 
@@ -312,7 +432,7 @@ def _upsert_daily_log(
         rows=1000,
         cols=len(LOG_COLUMNS),
     )
-    existing = worksheet.get_all_values()
+    existing = worksheet.get_all_values(value_render_option="UNFORMATTED_VALUE")
     display_log_columns = [format_display_header(column) for column in LOG_COLUMNS]
 
     if not existing or _is_blank_row(existing[0]):
@@ -336,6 +456,8 @@ def _upsert_daily_log(
         existing[0] = display_log_columns
 
     now = datetime.now(ZoneInfo("Asia/Jakarta"))
+    now_date_serial = date_to_sheet_serial(now.date())
+    now_datetime_serial = datetime_to_sheet_serial(now)
     unique_packages = len(
         {
             record.get("kode_paket", "").strip()
@@ -349,8 +471,8 @@ def _upsert_daily_log(
     duplicate_count = max(0, len(records) - unique_packages)
 
     log_row: list[object] = [
-        now.date().isoformat(),
-        now.strftime("%Y-%m-%d %H:%M:%S"),
+        now_date_serial,
+        now_datetime_serial,
         Path(csv_path).name,
         "valid",
         len(records),
@@ -364,11 +486,17 @@ def _upsert_daily_log(
         validation_summary.get("selisih_dari_baseline", ""),
     ]
 
-    existing_date_rows = [
-        index + 2
-        for index, row in enumerate(existing[1:])
-        if row and row[0] == now.date().isoformat()
-    ]
+    existing_date_rows = []
+    for index, row in enumerate(existing[1:]):
+        if not row:
+            continue
+        value = row[0]
+        try:
+            matches_today = float(value) == float(now_date_serial)
+        except (TypeError, ValueError):
+            matches_today = str(value).strip() == now.date().isoformat()
+        if matches_today:
+            existing_date_rows.append(index + 2)
     if existing_date_rows:
         row_number = existing_date_rows[-1]
         worksheet.update(
@@ -431,6 +559,7 @@ def publish_csv_to_google_sheets(
     from src.analytics_builder import build_analytics_worksheets
 
     analytics = build_analytics_worksheets(spreadsheet, records)
+    column_formatting = apply_worksheet_column_formats(spreadsheet)
 
     return {
         "status": "uploaded",
@@ -441,4 +570,5 @@ def publish_csv_to_google_sheets(
         "daily_log": "upserted",
         "header_formatting": header_formatting,
         "analytics": analytics,
+        "column_formatting": column_formatting,
     }
