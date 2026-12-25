@@ -23,6 +23,7 @@ LOG_COLUMNS = [
     "tanggal_snapshot",
     "waktu_update_wib",
     "nama_file",
+    "status_validasi",
     "jumlah_baris",
     "kode_paket_unik",
     "duplikat_kode_paket",
@@ -31,6 +32,7 @@ LOG_COLUMNS = [
     "total_nilai_realisasi",
     "total_nilai_pdn",
     "total_nilai_umk",
+    "selisih_dari_baseline",
 ]
 
 
@@ -52,10 +54,8 @@ def parse_indonesian_number(value: object) -> int | float | None:
 
     if "," in raw and "." in raw:
         if raw.rfind(",") > raw.rfind("."):
-            # Indonesian: 1.234.567,89
             raw = raw.replace(".", "").replace(",", ".")
         else:
-            # English: 1,234,567.89
             raw = raw.replace(",", "")
     elif "," in raw:
         tail = raw.rsplit(",", 1)[-1]
@@ -109,9 +109,14 @@ def read_csv_for_sheets(csv_path: Path) -> tuple[list[list[object]], list[dict[s
                     "Ada baris CSV dengan jumlah field tidak sesuai; "
                     "Google Sheets tidak diperbarui."
                 )
-            clean_row = {column: str(row.get(column, "") or "") for column in EXPECTED_COLUMNS}
+            clean_row = {
+                column: str(row.get(column, "") or "")
+                for column in EXPECTED_COLUMNS
+            }
             records.append(clean_row)
-            values.append([_sheet_value(column, clean_row[column]) for column in EXPECTED_COLUMNS])
+            values.append(
+                [_sheet_value(column, clean_row[column]) for column in EXPECTED_COLUMNS]
+            )
 
     if not records:
         raise GoogleSheetsUploadError(
@@ -182,8 +187,8 @@ def _publish_current_data(
         )
     except Exception as exc:
         raise GoogleSheetsUploadError(
-            "Pembaruan tab data terkini gagal. Data lama tidak sengaja dikosongkan; "
-            "periksa log Google Sheets API lalu jalankan ulang."
+            "Pembaruan tab data terkini gagal. Tidak ada langkah clear terpisah "
+            "yang mengosongkan data lama; periksa log API lalu jalankan ulang."
         ) from exc
 
     return len(values) - 1
@@ -195,7 +200,7 @@ def _upsert_daily_log(
     *,
     csv_path: Path,
     log_title: str,
-    validation_summary: dict[str, object] | None,
+    validation_summary: dict[str, object],
 ) -> None:
     worksheet = _get_or_create_worksheet(
         spreadsheet,
@@ -208,7 +213,7 @@ def _upsert_daily_log(
     if not existing:
         worksheet.update(
             values=[LOG_COLUMNS],
-            range_name=f"A1:K1",
+            range_name="A1:M1",
             value_input_option="RAW",
         )
         existing = [LOG_COLUMNS]
@@ -220,15 +225,22 @@ def _upsert_daily_log(
 
     now = datetime.now(ZoneInfo("Asia/Jakarta"))
     unique_packages = len(
-        {record.get("kode_paket", "").strip() for record in records if record.get("kode_paket", "").strip()}
+        {
+            record.get("kode_paket", "").strip()
+            for record in records
+            if record.get("kode_paket", "").strip()
+        }
     )
-    empty_rup = sum(1 for record in records if not record.get("kode_rup", "").strip())
+    empty_rup = sum(
+        1 for record in records if not record.get("kode_rup", "").strip()
+    )
     duplicate_count = max(0, len(records) - unique_packages)
 
     log_row: list[object] = [
         now.date().isoformat(),
         now.strftime("%Y-%m-%d %H:%M:%S"),
         Path(csv_path).name,
+        "valid",
         len(records),
         unique_packages,
         duplicate_count,
@@ -237,19 +249,20 @@ def _upsert_daily_log(
         _sum_money(records, "total_nilai"),
         _sum_money(records, "nilai_pdn"),
         _sum_money(records, "nilai_umk"),
+        validation_summary.get("selisih_dari_baseline", ""),
     ]
 
     # One row per local calendar date: a manual retry updates today's row.
     existing_date_rows = [
-        index + 1
-        for index, row in enumerate(existing[1:], start=1)
+        index + 2
+        for index, row in enumerate(existing[1:])
         if row and row[0] == now.date().isoformat()
     ]
     if existing_date_rows:
         row_number = existing_date_rows[-1]
         worksheet.update(
             values=[log_row],
-            range_name=f"A{row_number}:K{row_number}",
+            range_name=f"A{row_number}:M{row_number}",
             value_input_option="RAW",
         )
     else:
@@ -259,7 +272,7 @@ def _upsert_daily_log(
 def publish_csv_to_google_sheets(
     csv_path: Path,
     *,
-    validation_summary: dict[str, object] | None = None,
+    validation_summary: dict[str, object],
 ) -> dict[str, object]:
     """Publish a validated CSV to the current-data and daily-log worksheets."""
     service_account_json = os.getenv("GOOGLE_SERVICE_ACCOUNT_JSON", "").strip()
