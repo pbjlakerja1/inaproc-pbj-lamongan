@@ -8,6 +8,7 @@ from src.sheets_uploader import (
     GoogleSheetsUploadError,
     parse_indonesian_number,
     read_csv_for_sheets,
+    _is_blank_row,
 )
 from src.validator import EXPECTED_COLUMNS
 
@@ -74,3 +75,17 @@ def test_read_csv_rejects_wrong_header(tmp_path):
     )
     with pytest.raises(GoogleSheetsUploadError, match="Header CSV berubah"):
         read_csv_for_sheets(path)
+
+
+
+@pytest.mark.parametrize(
+    ("row", "expected"),
+    [
+        ([], True),
+        (["", "", "  "], True),
+        (["tanggal_snapshot", "", ""], False),
+        ([0, "", None], False),
+    ],
+)
+def test_is_blank_row(row, expected):
+    assert _is_blank_row(row) is expected
