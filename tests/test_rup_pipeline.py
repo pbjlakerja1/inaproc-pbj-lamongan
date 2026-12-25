@@ -98,4 +98,4 @@ def test_match_table_is_full_outer_join_and_sums_realization_by_rup_code():
     assert by_code["333"][14] == "Hanya Realisasi"
     no_code = [row for row in table[1:] if row[14] == "Realisasi Tanpa Kode RUP"]
     assert len(no_code) == 1
-    assert no_code[13] == "PKT004"
+    assert no_code[0][13] == "PKT004"
