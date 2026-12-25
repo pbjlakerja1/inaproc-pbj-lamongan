@@ -20,6 +20,7 @@ METHOD_ORDER = (
     "Pencatatan Non Tender",
     "Pencatatan Swakelola",
     "Seleksi",
+    "Lainnya/Tidak Terklasifikasi",
 )
 CARA_ORDER = ("Penyedia", "Swakelola", "Tidak Terpetakan")
 
@@ -52,6 +53,9 @@ def _method(value: object) -> str:
         "swakelola": "Pencatatan Swakelola",
         "pencatatan swakelola": "Pencatatan Swakelola",
         "seleksi": "Seleksi",
+        "dikecualikan": "Lainnya/Tidak Terklasifikasi",
+        "tidak terdefinisi pada sumber data": "Lainnya/Tidak Terklasifikasi",
+        "lainnya/tidak terklasifikasi": "Lainnya/Tidak Terklasifikasi",
     }
     return aliases.get(key, raw or "(Tidak Diisi)")
 
