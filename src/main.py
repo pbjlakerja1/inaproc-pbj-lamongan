@@ -1,4 +1,4 @@
-"""Command-line entry point for a one-off INAPROC UI extraction test."""
+"""Command-line entry point for the INAPROC CSV extraction pipeline."""
 from __future__ import annotations
 
 import json
@@ -29,6 +29,21 @@ def main() -> int:
         print("INAPROC_TAHUN harus berupa angka tahun.", file=sys.stderr)
         return 2
 
+    upload_enabled = _env_bool("UPLOAD_TO_GOOGLE_SHEETS", False)
+    if upload_enabled:
+        missing = [
+            name
+            for name in ("GOOGLE_SERVICE_ACCOUNT_JSON", "GOOGLE_SPREADSHEET_ID")
+            if not os.getenv(name, "").strip()
+        ]
+        if missing:
+            print(
+                "UPLOAD_TO_GOOGLE_SHEETS aktif, tetapi konfigurasi berikut belum tersedia: "
+                + ", ".join(missing),
+                file=sys.stderr,
+            )
+            return 2
+
     agency_type = os.getenv("INAPROC_JENIS", "4")
     agency_code = os.getenv("INAPROC_INSTANSI", "D174")
     expected_agency = os.getenv(
@@ -56,18 +71,28 @@ def main() -> int:
             expected_year=year,
             expected_agency=expected_agency,
         )
-        result = {
+        result: dict[str, object] = {
             "status": "success",
             "source": "INAPROC dashboard UI / Download CSV",
             "file_name": downloaded_file.name,
             "file_size_bytes": downloaded_file.stat().st_size,
+            "browser_channel": os.getenv("PLAYWRIGHT_BROWSER_CHANNEL", "playwright-chromium"),
             **summary,
         }
+
+        if upload_enabled:
+            from src.sheets_uploader import publish_csv_to_google_sheets
+
+            result["google_sheets"] = publish_csv_to_google_sheets(
+                downloaded_file,
+                validation_summary=summary,
+            )
+
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0
 
     except Exception as exc:
-        print(f"EXTRACTION_FAILED: {exc}", file=sys.stderr)
+        print(f"PIPELINE_FAILED: {exc}", file=sys.stderr)
         return 1
 
 
