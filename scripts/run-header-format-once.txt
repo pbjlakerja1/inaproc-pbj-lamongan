@@ -1,1 +1,2 @@
 One-time trigger: format all worksheet header rows except tabs whose names start with RAW.
+Retry after adding repository-root import path fix (commit 40f81d4).
