@@ -1,4 +1,4 @@
-""""Compatibility smoke test for CloakBrowser on GitHub Actions.
+"""Compatibility smoke test for CloakBrowser on GitHub Actions.
 
 This test only opens example.com. It does not access INAPROC or attempt to
 bypass any site's access controls.
