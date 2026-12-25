@@ -15,6 +15,48 @@ from playwright.sync_api import sync_playwright
 DASHBOARD_URL = "https://data.inaproc.id/realisasi"
 
 
+def _http_error_diagnostics(response) -> str:
+    """Return a short, sanitized summary of an HTTP error response."""
+    headers = response.headers
+    safe_header_names = (
+        "server",
+        "content-type",
+        "content-length",
+        "date",
+        "via",
+        "cf-ray",
+        "cf-mitigated",
+        "x-request-id",
+        "x-correlation-id",
+        "x-cache",
+        "x-azure-ref",
+        "x-amzn-trace-id",
+    )
+    safe_headers = {
+        name: headers[name]
+        for name in safe_header_names
+        if name in headers
+    }
+
+    body_preview = "(body preview unavailable)"
+    try:
+        content_length = int(headers.get("content-length", "0") or "0")
+        if content_length <= 65536:
+            body_preview = " ".join(response.text().split())[:1200]
+        else:
+            body_preview = "(response body larger than 64 KiB; omitted)"
+    except Exception:
+        pass
+
+    return (
+        f"status={response.status}; "
+        f"method={response.request.method}; "
+        f"url={response.url!r}; "
+        f"safe_headers={safe_headers!r}; "
+        f"body_preview={body_preview!r}"
+    )
+
+
 def build_dashboard_url(year: int, agency_type: str, agency_code: str) -> str:
     """Build the dashboard URL using its visible page filter parameters."""
     query = urlencode(
@@ -94,7 +136,8 @@ def download_realisasi_csv(
 
             if response is not None and response.status >= 400:
                 raise RuntimeError(
-                    f"Dashboard mengembalikan HTTP {response.status}."
+                    "Dashboard menolak request. "
+                    + _http_error_diagnostics(response)
                 )
 
             control = _find_download_control(page)
@@ -127,13 +170,14 @@ def download_realisasi_csv(
             except Exception:
                 pass
 
-        raise RuntimeError(
-            "Ekstraksi melalui UI INAPROC gagal.\\n"
-            f"URL awal: {url!r}\\n"
-            f"URL akhir: {final_url!r}\\n"
-            f"Judul halaman: {page_title!r}\\n"
-            f"Penyebab: {exc}"
-        ) from exc
+        details = [
+            "Ekstraksi melalui UI INAPROC gagal.",
+            f"URL awal: {url!r}",
+            f"URL akhir: {final_url!r}",
+            f"Judul halaman: {page_title!r}",
+            f"Penyebab: {exc}",
+        ]
+        raise RuntimeError("\n".join(details)) from exc
 
     finally:
         if context is not None:
