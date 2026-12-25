@@ -30,6 +30,24 @@ Workflow membuka halaman realisasi dengan parameter tahun 2026, jenis instansi 4
 - Jumlah baris dibandingkan dengan baseline awal 8.382 baris sebagai informasi, bukan batas kelulusan.
 - Belum ada konversi angka, deduplikasi transaksi, penulisan Google Sheets, ataupun publikasi dashboard.
 
+
+## Uji kompatibilitas CloakBrowser di GitHub Actions
+
+Repository juga menyediakan workflow **CloakBrowser compatibility smoke test** yang dapat dijalankan manual untuk memastikan package dan Chromium CloakBrowser dapat diinstal serta dijalankan pada runner Ubuntu GitHub Actions.
+
+### Persiapan
+
+1. Buat free license key CloakBrowser melalui situs resminya: https://cloakbrowser.dev/free.
+2. Di repository, buka **Settings → Secrets and variables → Actions → New repository secret**.
+3. Buat secret bernama `CLOAKBROWSER_LICENSE_KEY` dan isi dengan key tersebut. Jangan menaruh key di source code, commit, log, atau pesan publik.
+4. Buka **Actions → CloakBrowser compatibility smoke test → Run workflow**.
+
+Workflow ini hanya membuka `https://example.com` sebagai halaman uji publik. Workflow **tidak mengakses INAPROC**, tidak menjalankan proses ekspor CSV, dan tidak mencoba melewati challenge atau kontrol akses situs lain. Hasil yang berhasil hanya membuktikan kompatibilitas instalasi/runtime CloakBrowser pada runner, bukan bahwa INAPROC dapat diakses.
+
+### Batasan biaya dan lisensi
+
+Wrapper Python CloakBrowser berlisensi MIT, tetapi binary Chromium memerlukan license key. Free key memerlukan pendaftaran email dan membatasi satu sesi bersamaan; periksa ketentuan terbaru pada dokumentasi resmi CloakBrowser. GitHub Actions untuk repository publik menggunakan runner standar gratis sesuai kebijakan GitHub yang berlaku. Penggunaan runner, kuota, dan kebijakan dapat berubah.
+
 ## Menjalankan secara lokal
 
 Persyaratan: Python 3.12 atau lebih baru.
