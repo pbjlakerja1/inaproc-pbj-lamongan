@@ -75,14 +75,12 @@ def _cara(value: object) -> str:
 
 
 def _is_excluded_realization(record: dict[str, Any]) -> bool:
-    method = _method(record.get("metode_pengadaan"))
+    # Global dashboard rule: no realization row at the "Pemilihan Selesai"
+    # stage is counted, regardless of procurement method. RUP values remain
+    # intact; only realization facts are filtered before every dashboard
+    # aggregation (summary, OPD, cara pengadaan, and metode).
     stage = _text(record.get("tahapan_pengadaan")).casefold()
-    is_restricted_method = method in {
-        "Tender",
-        "Pencatatan Non Tender",
-        "Seleksi",
-    }
-    return is_restricted_method and "pemilihan selesai" in stage
+    return "pemilihan selesai" in stage
 
 
 def _read_records(spreadsheet: Spreadsheet, title: str) -> list[dict[str, Any]]:
@@ -289,8 +287,8 @@ def build_dashboard_tables(spreadsheet: Spreadsheet) -> dict[str, Any]:
         "excluded_rows": len(excluded_realization),
         "excluded_value": _number(excluded_total),
         "rule": (
-            "Tender, Non Tender/Pencatatan Non Tender, dan Seleksi dikecualikan "
-            "jika tahapan_pengadaan memuat 'Pemilihan Selesai'."
+            "Semua metode pengadaan dikecualikan dari seluruh agregasi realisasi "
+            "dashboard jika tahapan_pengadaan memuat 'Pemilihan Selesai'."
         ),
     }
     return report
