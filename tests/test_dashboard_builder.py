@@ -27,26 +27,27 @@ def test_unclassified_source_method_values_are_grouped_together():
     assert builder._method("Tidak terdefinisi pada sumber data") == "Lainnya/Tidak Terklasifikasi"
 
 
-def test_excludes_only_tender_non_tender_and_selection_at_pemilihan_selesai():
-    assert builder._is_excluded_realization({
-        "metode_pengadaan": "Tender",
-        "tahapan_pengadaan": "Pemilihan Selesai",
-    })
-    assert builder._is_excluded_realization({
-        "metode_pengadaan": "Non Tender",
-        "tahapan_pengadaan": "Pemilihan Selesai",
-    })
-    assert builder._is_excluded_realization({
-        "metode_pengadaan": "Seleksi",
-        "tahapan_pengadaan": "Pemilihan Selesai",
-    })
+def test_excludes_every_procurement_method_at_pemilihan_selesai():
+    for method in (
+        "Tender",
+        "Non Tender",
+        "Seleksi",
+        "E-Purchasing",
+        "Pengadaan Langsung",
+        "Penunjukan Langsung",
+        "Pencatatan Swakelola",
+    ):
+        assert builder._is_excluded_realization({
+            "metode_pengadaan": method,
+            "tahapan_pengadaan": "Pemilihan Selesai",
+        })
     assert not builder._is_excluded_realization({
         "metode_pengadaan": "Tender",
         "tahapan_pengadaan": "Kontrak Selesai",
     })
     assert not builder._is_excluded_realization({
         "metode_pengadaan": "E-Purchasing",
-        "tahapan_pengadaan": "Pemilihan Selesai",
+        "tahapan_pengadaan": "Transaksi Selesai",
     })
 
 
@@ -116,24 +117,24 @@ def test_builds_dashboard_tables_with_excluded_realization_and_rup_method_mappin
     summary = written["DASHBOARD_RINGKASAN"][1]
     assert summary[2] == 3
     assert summary[3] == 600
-    assert summary[4] == 3
-    assert summary[5] == 120
-    assert summary[6] == 0.2
-    assert summary[8] == 1
-    assert summary[9] == 250
+    assert summary[4] == 2
+    assert summary[5] == 90
+    assert summary[6] == 0.15
+    assert summary[8] == 2
+    assert summary[9] == 290
 
     opd = {row[0]: row for row in written["DASHBOARD_OPD"][1:]}
-    assert opd["DINAS A"][2] == 90
-    assert opd["DINAS B"][2] == 30
+    assert opd["DINAS A"][2] == 50
+    assert opd["DINAS B"][2] == 0
 
     cara = {row[0]: row for row in written["DASHBOARD_CARA_PENGADAAN"][1:]}
-    assert cara["Penyedia"][2] == 70
+    assert cara["Penyedia"][2] == 0
     assert cara["Swakelola"][2] == 50
 
     method = {row[0]: row for row in written["DASHBOARD_METODE"][1:]}
-    assert method["E-Purchasing"][2] == 40
+    assert method["E-Purchasing"][2] == 0
     assert method["Pencatatan Swakelola"][2] == 50
     assert method["Tender"][2] == 30
 
-    assert result["realization_filter"]["excluded_rows"] == 1
-    assert result["realization_filter"]["excluded_value"] == 250
+    assert result["realization_filter"]["excluded_rows"] == 2
+    assert result["realization_filter"]["excluded_value"] == 290
