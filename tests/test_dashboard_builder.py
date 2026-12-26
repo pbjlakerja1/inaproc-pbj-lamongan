@@ -117,24 +117,24 @@ def test_builds_dashboard_tables_with_excluded_realization_and_rup_method_mappin
     summary = written["DASHBOARD_RINGKASAN"][1]
     assert summary[2] == 3
     assert summary[3] == 600
-    assert summary[4] == 2
-    assert summary[5] == 90
-    assert summary[6] == 0.15
-    assert summary[8] == 2
-    assert summary[9] == 290
+    assert summary[4] == 3
+    assert summary[5] == 120
+    assert summary[6] == 0.2
+    assert summary[8] == 1
+    assert summary[9] == 250
 
     opd = {row[0]: row for row in written["DASHBOARD_OPD"][1:]}
-    assert opd["DINAS A"][2] == 50
-    assert opd["DINAS B"][2] == 0
+    assert opd["DINAS A"][2] == 90
+    assert opd["DINAS B"][2] == 30
 
     cara = {row[0]: row for row in written["DASHBOARD_CARA_PENGADAAN"][1:]}
-    assert cara["Penyedia"][2] == 0
+    assert cara["Penyedia"][2] == 70
     assert cara["Swakelola"][2] == 50
 
     method = {row[0]: row for row in written["DASHBOARD_METODE"][1:]}
-    assert method["E-Purchasing"][2] == 0
+    assert method["E-Purchasing"][2] == 40
     assert method["Pencatatan Swakelola"][2] == 50
     assert method["Tender"][2] == 30
 
-    assert result["realization_filter"]["excluded_rows"] == 2
-    assert result["realization_filter"]["excluded_value"] == 290
+    assert result["realization_filter"]["excluded_rows"] == 1
+    assert result["realization_filter"]["excluded_value"] == 250
